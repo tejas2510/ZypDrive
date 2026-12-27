@@ -34,6 +34,22 @@ async function freshDecision(sessionId: string): Promise<unknown> {
   return await res.json();
 }
 
+// What is left to spend on ID checks, in US dollars. Null when Didit cannot be reached.
+async function diditBalance(): Promise<number | null> {
+  try {
+    const res = await fetch("https://verification.didit.me/v3/billing/balance/", {
+      headers: { "x-api-key": Deno.env.get("DIDIT_API_KEY")! },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error(`didit balance ${res.status}`);
+    const balance = Number((await res.json()).balance);
+    return Number.isFinite(balance) ? balance : null;
+  } catch (e) {
+    console.error("didit balance failed", e);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -76,6 +92,7 @@ Deno.serve(async (req) => {
     const { action, user_id, domain, value, type, path, reason } = await req.json().catch(() => ({}));
 
     if (action === "overview") {
+      const balance = diditBalance();
       // shortcut: newest 1,000 riders and 200 messages and log lines, add paging when there are more
       const results = await Promise.all([
         db.rpc("admin_riders"),
@@ -85,7 +102,7 @@ Deno.serve(async (req) => {
       ]);
       for (const { error } of results) if (error) throw error;
       const [riders, companies, messages, logLines] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines });
+      return json({ riders, companies, messages, log: logLines, didit_balance: await balance });
     }
 
     if (action === "set_company") {

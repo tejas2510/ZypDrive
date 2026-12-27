@@ -56,6 +56,8 @@ type Overview = {
   riders: Rider[];
   companies: { domain: string; status: string; created_at: string }[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
+  /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
+  didit_balance?: number | null;
   log: { id: number; admin_email: string; action: string; target: string | null; value: string | null; created_at: string }[];
 };
 type Action = {
@@ -67,6 +69,9 @@ type Action = {
   path?: string;
   reason?: string;
 };
+
+// Didit's list price for licence, Aadhaar, selfie, face match and device check.
+const DIDIT_CHECK_PRICE = 0.48;
 
 const COMPANY_ORDER = ["pending", "approved", "blocked"];
 const PLAN_NAMES: Record<string, string> = { corporate: "Corporate", gig: "Gig Rider" };
@@ -296,6 +301,16 @@ export default function Admin() {
           <Button variant="outline" onClick={() => void supabase.auth.signOut()}>Sign out</Button>
         </div>
       </div>
+
+      {typeof data.didit_balance === "number" && (
+        <p
+          className={`rounded-md p-3 text-sm ${data.didit_balance < DIDIT_CHECK_PRICE * 5 ? "bg-destructive/10" : "bg-muted"}`}
+        >
+          ID checks: ${data.didit_balance.toFixed(2)} of Didit credit left, enough for about{" "}
+          {Math.floor(data.didit_balance / DIDIT_CHECK_PRICE)} more riders.
+          {data.didit_balance < DIDIT_CHECK_PRICE * 5 && " New checks stop when it runs out."}
+        </p>
+      )}
 
       <Tabs defaultValue="riders">
         <TabsList className="h-auto flex-wrap">

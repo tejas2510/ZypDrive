@@ -6,8 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// Per-session config (not a secret): "Free KYC" workflow
-const WORKFLOW_ID = "67fe5d21-e903-405d-9532-9fbf83abd6ba";
+// Per-session config (not a secret): "Zypdrive rider check" workflow, which asks for licence, Aadhaar and a selfie
+const WORKFLOW_ID = "115bd582-a74c-4ee7-811c-8b69fb194d6d";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
