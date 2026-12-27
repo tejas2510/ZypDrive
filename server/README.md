@@ -7,7 +7,7 @@ Runs in `/opt/zypdrive` on the Oracle server, next to ZypTrack. `https://api.zyp
 |---|---|
 | `compose.override.yml` | Our changes to Supabase's official `docker-compose.yml` |
 | `deploy.sh` | Every 2 minutes: applies new files in `supabase/migrations` and updates the functions when `main` changes |
-| `backup.sh` | Nightly backup to `/opt/zypdrive/backups` (14 days) and the private Oracle bucket `zypdrive-backups` (30 days) |
+| `backup.sh` | Weekly backup (Monday 2 am India time) to `/opt/zypdrive/backups` (14 days) and the private Oracle bucket `zypdrive-backups` (30 days) |
 | `set-keys.sh` | Asks for the Resend and Didit keys and stores them on the server |
 
 Files in this folder are copied to the server by hand, so a push to GitHub cannot change how the server runs.
