@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import { toast } from "@/hooks/use-toast";
+import KycReport, { type KycResult } from "@/components/KycReport";
 import { KycStatusPill } from "@/components/KycStatusPill";
 import {
   AlertDialog,
@@ -144,7 +145,9 @@ export default function Admin() {
   const [gate, setGate] = useState<string>();
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string>();
-  const [kyc, setKyc] = useState<unknown>();
+  // Kept with its rider's id, so a slow reply can never show under someone else.
+  const [kyc, setKyc] = useState<{ user_id: string; result: KycResult | null }>();
+  const [kycLoading, setKycLoading] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [confirm, setConfirm] = useState<{ text: string; body: Action; done: string }>();
   const userId = user?.id;
@@ -177,11 +180,14 @@ export default function Admin() {
   }
 
   async function showKyc(user_id: string) {
+    setKycLoading(true);
     try {
-      setKyc((await call<{ kyc: unknown }>({ action: "view_kyc", user_id })).kyc ?? "No KYC started.");
+      const { kyc: result } = await call<{ kyc: KycResult | null }>({ action: "view_kyc", user_id });
+      setKyc({ user_id, result });
     } catch (e) {
       toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
     }
+    setKycLoading(false);
   }
 
   function openRider(r: Rider) {
@@ -219,6 +225,7 @@ export default function Admin() {
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
+  const report = kyc && kyc.user_id === openId ? kyc.result : undefined;
 
   return (
     <main className="container mx-auto px-4 py-8 space-y-6">
@@ -352,7 +359,7 @@ export default function Admin() {
 
       <Dialog open={!!rider} onOpenChange={(open) => !open && setOpenId(undefined)}>
         {rider && (
-          <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="break-all">{rider.login_email}</DialogTitle>
               <DialogDescription>
@@ -381,14 +388,13 @@ export default function Admin() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="outline" onClick={() => void showKyc(rider.user_id)}>Show Didit result</Button>
+                  <Button variant="outline" disabled={kycLoading} onClick={() => void showKyc(rider.user_id)}>
+                    {kycLoading ? "Loading…" : "Show ID check details"}
+                  </Button>
                 </div>
                 {rider.kyc_reason && <p className="text-muted-foreground">{rider.kyc_reason}</p>}
-                {kyc !== undefined && (
-                  <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
-                    {typeof kyc === "string" ? kyc : JSON.stringify(kyc, null, 2)}
-                  </pre>
-                )}
+                {report === null && <p className="text-muted-foreground">This rider has not started the ID check.</p>}
+                {report && <KycReport result={report} />}
               </div>
 
               <div>

@@ -23,6 +23,16 @@ function assuranceLevel(token: string): string | undefined {
   return JSON.parse(atob(payload)).aal;
 }
 
+// Didit's photo links expire after about 4 hours, so ask for the result again instead of using the saved copy.
+async function freshDecision(sessionId: string): Promise<unknown> {
+  const res = await fetch(`https://verification.didit.me/v3/session/${encodeURIComponent(sessionId)}/decision/`, {
+    headers: { "x-api-key": Deno.env.get("DIDIT_API_KEY")!, Accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`didit ${res.status}: ${await res.text()}`);
+  return await res.json();
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -93,9 +103,20 @@ Deno.serve(async (req) => {
     switch (action) {
       case "view_kyc": {
         await log(action, rider.email);
-        const { data, error } = await db.from("kyc_verifications").select("*").eq("user_id", rider.id).maybeSingle();
+        const { data, error } = await db
+          .from("kyc_verifications")
+          .select("status, reason, session_id, decision")
+          .eq("user_id", rider.id)
+          .maybeSingle();
         if (error) throw error;
-        return json({ kyc: data });
+        if (!data?.session_id) return json({ kyc: null });
+        const fresh = await freshDecision(data.session_id).catch((e) => {
+          console.error("didit decision failed", e);
+          return null;
+        });
+        return json({
+          kyc: { status: data.status, reason: data.reason, fresh: !!fresh, decision: fresh ?? data.decision },
+        });
       }
       case "set_payment": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
