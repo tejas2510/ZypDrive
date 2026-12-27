@@ -82,7 +82,7 @@ export default function WorkEmailCard({ onChange }: { onChange: () => void }) {
     <Card className="mt-6 p-5 md:p-6 space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <div className="text-sm text-muted-foreground">Work email (Corporate plan)</div>
+          <div className="text-sm text-muted-foreground">Work email</div>
           <div className="font-medium break-all">{current?.work_email ?? "Not confirmed"}</div>
         </div>
         {current && <KycStatusPill status={pillStatus(current)} />}
@@ -106,7 +106,7 @@ export default function WorkEmailCard({ onChange }: { onChange: () => void }) {
               ? `Enter the 6-digit code we emailed to ${email.trim()}. It works for 10 minutes.`
               : current?.status === "expired"
                 ? "It has been 6 months. Please confirm your work email again to stay on the Corporate plan."
-                : "On the Corporate plan? Confirm your company email. Gig Riders can skip this."}
+                : "We'll send a code to your company email, to check that you work there."}
           </p>
           {step === "code" ? (
             <div className="space-y-2">

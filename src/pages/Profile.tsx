@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import Navbar from "@/components/landing/Navbar";
@@ -9,15 +9,26 @@ import { Card } from "@/components/ui/card";
 import { KYC_FAILED } from "@/components/KycStatusPill";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
+import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
-import ProgressCard, { type Progress } from "@/components/ProgressCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import WorkEmailCard from "@/components/WorkEmailCard";
+import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
+import { cn } from "@/lib/utils";
 
+function Notice({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card className="mt-6 p-5 md:p-6 space-y-3">
+      <h2 className="font-heading text-xl">{title}</h2>
+      {children}
+    </Card>
+  );
+}
+
+/** Shows a rider one thing to do at a time. Everything already filled in stays behind "Your details". */
 export default function Profile() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<string>("Not Started");
   const [reason, setReason] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>();
 
@@ -29,13 +40,10 @@ export default function Profile() {
     if (!user) return;
     supabase
       .from("kyc_verifications")
-      .select("status, reason")
+      .select("reason")
       .eq("user_id", user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        if (data?.status) setStatus(data.status);
-        setReason(data?.reason ?? null);
-      });
+      .then(({ data }) => setReason(data?.reason ?? null));
   }, [user]);
 
   const loadProgress = useCallback(async () => {
@@ -48,50 +56,95 @@ export default function Profile() {
     if (user) void loadProgress();
   }, [user, loadProgress]);
 
+  const step = progress && currentStep(progress);
+  const position = progress && stepPosition(progress);
+  const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
+  const emailExpired = step === "done" && progress?.work_email_status === "expired";
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="flex-1 container mx-auto px-4 py-10 md:py-14 max-w-3xl">
-        <h1 className="font-heading text-3xl md:text-4xl">Your profile</h1>
+      <main className="flex-1 container mx-auto px-4 py-10 md:py-14 max-w-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-3xl">My account</h1>
+          {progress && <RiderStatusPill rider={progress} />}
+        </div>
 
-        <Card className="mt-6 p-5 md:p-6 space-y-5">
-          <div>
-            <div className="text-sm text-muted-foreground">Email</div>
-            <div className="font-medium break-all">{user?.email ?? "—"}</div>
-          </div>
-
-          {progress && (
-            <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Status</div>
-              <RiderStatusPill rider={progress} />
+        {position && (
+          <div className="mt-6">
+            <p className="text-sm text-muted-foreground">Step {position.at} of {position.of}</p>
+            <div aria-hidden className="mt-2 flex gap-1.5">
+              {Array.from({ length: position.of }, (_, i) => (
+                <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < position.at ? "bg-primary" : "bg-muted")} />
+              ))}
             </div>
-          )}
-
-          {KYC_FAILED.includes(status) && (
-            <p className="text-sm rounded-md bg-destructive/10 p-3">
-              <span className="font-semibold text-destructive">ID check: </span>
-              {reason ?? "Please try again with clear photos in good light."}
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={async () => {
-                await supabase.auth.signOut();
-                navigate("/", { replace: true });
-              }}
-            >
-              Sign out
-            </Button>
           </div>
-        </Card>
-        {progress && <ProgressCard progress={progress} onChange={loadProgress} />}
+        )}
+
+        {step === "kyc" && (
+          <Notice title={kycFailed ? "Let's try your ID check again" : "Check your ID"}>
+            {kycFailed && (
+              <p className="text-sm rounded-md bg-destructive/10 p-3">{reason ?? "Please try again with clear photos in good light."}</p>
+            )}
+            <p className="text-muted-foreground">Keep your driving licence and Aadhaar ready. It takes about 3 minutes.</p>
+            <Button asChild variant="hero" size="lg" className="w-full"><Link to="/kyc">{kycFailed ? "Try again" : "Start"}</Link></Button>
+          </Notice>
+        )}
+        {step === "kyc-wait" && (
+          <Notice title="We're checking your ID">
+            <p className="text-muted-foreground">Nothing to do now. We'll email you the result.</p>
+          </Notice>
+        )}
+        {step === "check" && (
+          <Notice title="Payment received. Thank you!">
+            <p className="text-muted-foreground">We're checking your details now. We'll email you, then hand over your scooter.</p>
+          </Notice>
+        )}
+        {step === "done" && !emailExpired && (
+          <Notice title="You're approved">
+            <p className="text-muted-foreground">
+              Need help with your scooter? Call{" "}
+              <a className="text-primary hover:underline" href="tel:+919108721342">+91 91087 21342</a>.
+            </p>
+          </Notice>
+        )}
+        {step === "rejected" && progress && (
+          <Notice title="We couldn't approve your application">
+            {progress.decision_reason && <p>{progress.decision_reason}</p>}
+            <p className="text-muted-foreground">
+              If you have paid, we will refund you in full. Questions? Email{" "}
+              <a className="text-primary hover:underline" href="mailto:contact@zypdrive.com">contact@zypdrive.com</a>.
+            </p>
+          </Notice>
+        )}
+        {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
+        {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} />}
+        {(step === "email" || emailExpired) && <WorkEmailCard onChange={loadProgress} />}
+
         {user && <PaymentsCard />}
         {user && <HandoverCard />}
-        {user && <DocumentsCard userId={user.id} onChange={loadProgress} />}
-        {user && progress?.plan !== "gig" && <WorkEmailCard onChange={loadProgress} />}
+
+        {user && step && ["email", "kyc-wait", "pay", "check", "done"].includes(step) && (
+          <details className="mt-6">
+            <summary className="cursor-pointer py-2 font-medium text-primary">See or change my details</summary>
+            <DocumentsCard userId={user.id} onChange={loadProgress} />
+            {step !== "email" && !emailExpired && progress?.plan === "corporate" && <WorkEmailCard onChange={loadProgress} />}
+          </details>
+        )}
+
+        <p className="mt-8 text-sm text-muted-foreground break-words">
+          Signed in as {user?.email}.{" "}
+          <button
+            type="button"
+            className="text-primary hover:underline"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              navigate("/", { replace: true });
+            }}
+          >
+            Sign out
+          </button>
+        </p>
       </main>
       <Footer />
     </div>
