@@ -7,7 +7,6 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KycStatusPill, KYC_LOCKED, KYC_FAILED } from "@/components/KycStatusPill";
-import DocumentsCard from "@/components/DocumentsCard";
 import WorkEmailCard from "@/components/WorkEmailCard";
 import { KYC_LABEL } from "./Kyc";
 
@@ -16,7 +15,6 @@ export default function Profile() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<string>("Not Started");
   const [reason, setReason] = useState<string | null>(null);
-  const [plan, setPlan] = useState<"corporate" | "gig" | null>(null);
 
   useEffect(() => {
     if (!loading && !user) navigate("/login?next=/profile", { replace: true });
@@ -89,8 +87,7 @@ export default function Profile() {
             </Button>
           </div>
         </Card>
-        {user && <DocumentsCard userId={user.id} onPlan={setPlan} />}
-        {user && plan !== "gig" && <WorkEmailCard />}
+        {user && <WorkEmailCard />}
       </main>
       <Footer />
     </div>
