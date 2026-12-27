@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,12 @@ import { toast } from "@/hooks/use-toast";
 
 export default function ResetPassword() {
   const navigate = useNavigate();
-  const [ready, setReady] = useState(false);
+  const [params] = useSearchParams();
+  // Used only when the form is submitted, so opening the link does not spend it.
+  const [tokenHash, setTokenHash] = useState(params.get("token_hash"));
+  const [ready, setReady] = useState(!!tokenHash);
+  const [factorId, setFactorId] = useState<string>();
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,6 +37,23 @@ export default function ResetPassword() {
     }
     setBusy(true);
     try {
+      if (tokenHash) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        if (error) throw new Error("This link has expired or was already used. Please ask for a new one.");
+        setTokenHash(null);
+      }
+      if (factorId) {
+        const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+        if (error) throw new Error("That app code didn't work. Please try the newest one.");
+      } else {
+        // Accounts with an authenticator app must also enter its code before the password can change.
+        const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (level?.nextLevel === "aal2" && level.currentLevel !== "aal2") {
+          const { data: factors } = await supabase.auth.mfa.listFactors();
+          setFactorId(factors?.totp[0]?.id);
+          return;
+        }
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       toast({ title: "Password updated", description: "You're signed in with your new password." });
@@ -85,6 +107,20 @@ export default function ResetPassword() {
               onChange={(e) => setConfirm(e.target.value)}
             />
           </div>
+          {factorId && (
+            <div className="space-y-2">
+              <Label htmlFor="app-code">Code from your authenticator app</Label>
+              <Input
+                id="app-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            </div>
+          )}
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy || !ready}>
             {busy ? "Please wait…" : "Update password"}
           </Button>

@@ -91,11 +91,9 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (error) throw error;
-        setNotice("Check your email for a link to set a new password.");
+        const { error } = await supabase.functions.invoke("password-reset", { body: { email: email.trim() } });
+        if (error) throw new Error("We couldn't send the link. Please try again in a minute.");
+        setNotice("If that email has an account, a link to set a new password is on its way.");
         return;
       }
 

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { sendPasswordReset } from "../_shared/password-reset.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,7 +7,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const RESET_URL = "https://www.zypdrive.com/reset-password";
 const KYC_STATUSES = ["Not Started", "In Review", "Approved", "Declined"];
 const COMPANY_STATUSES = ["pending", "approved", "blocked"];
 
@@ -138,8 +138,7 @@ Deno.serve(async (req) => {
       }
       case "reset_password": {
         await log(action, rider.email);
-        const { error } = await db.auth.resetPasswordForEmail(rider.email!, { redirectTo: RESET_URL });
-        if (error) return json({ error: error.message }, 400);
+        await sendPasswordReset(db, rider.email!);
         return json({ ok: true });
       }
       case "set_email":

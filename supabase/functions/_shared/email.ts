@@ -1,5 +1,7 @@
 // Branded HTML for outgoing email. Tables and inline styles on purpose: many email apps ignore anything newer.
-const SITE = "https://www.zypdrive.com";
+export const SITE = "https://www.zypdrive.com";
+export const TEAM_EMAIL = "contact@zypdrive.com";
+const FROM = "Zypdrive <verify@zypdrive.com>";
 const GREEN = "#17795f";
 const INK = "#0b1220";
 const MUTED = "#4f5b6d";
@@ -52,6 +54,57 @@ ${link(SITE, "Website")} &nbsp;&middot;&nbsp; ${link("https://www.instagram.com/
 </html>`;
 }
 
+const button = (href: string, text: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GREEN}" style="border-radius:8px;">
+<a href="${href}" style="display:inline-block;padding:14px 28px;${FONT}font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">${text}</a>
+</td></tr></table>`;
+
+export function resetEmail(url: string): string {
+  const safeUrl = escapeHtml(url);
+  return layout(
+    "Use this link to choose a new password.",
+    "Reset your password",
+    paragraph("Tap the button to choose a new password for your Zypdrive account.") +
+      button(safeUrl, "Choose a new password") +
+      `<p style="margin:24px 0 0;${FONT}font-size:14px;line-height:21px;color:${MUTED};">The link works once and expires soon. If the button does not work, open this link:<br><a href="${safeUrl}" style="color:${GREEN};word-break:break-all;">${safeUrl}</a></p>`,
+    "You got this because someone asked to reset the password for this address on zypdrive.com. If that wasn't you, ignore this email. Your password stays the same.",
+  );
+}
+
+/** The ID check results a rider is emailed about. Any other status sends nothing. */
+export const KYC_EMAILS: Record<string, { subject: string; intro: string; action: string; path: string }> = {
+  Approved: {
+    subject: "Your ID check is approved",
+    intro: "Good news: your ID check is complete and approved. There is nothing more to do for this step.",
+    action: "Open my profile",
+    path: "/profile",
+  },
+  Declined: {
+    subject: "Your ID check was not successful",
+    intro: "We could not confirm your identity this time. You can try again with clear photos in good light.",
+    action: "Try again",
+    path: "/kyc",
+  },
+  Resubmitted: {
+    subject: "Your ID check needs another look",
+    intro: "Some details need to be sent again before we can finish your ID check.",
+    action: "Continue my ID check",
+    path: "/kyc",
+  },
+};
+
+export function kycEmail(status: string, reason: string | null): string {
+  const { subject, intro, action, path } = KYC_EMAILS[status];
+  return layout(
+    intro,
+    subject,
+    paragraph(intro) +
+      (reason ? paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) : "") +
+      button(`${SITE}${path}`, action),
+    "You got this because you did an ID check on zypdrive.com. Questions? Just reply to this email.",
+  );
+}
+
 export function codeEmail(code: string): string {
   return layout(
     "Enter this code on your Zypdrive profile. It works for 10 minutes.",
@@ -78,10 +131,21 @@ export function riderCheckEmail(loginEmail: string, workEmail: string, companyAp
       row("Work email", workEmail) +
       row("Company", workEmail.split("@")[1] ?? "") +
       row("Company status", companyApproved ? "Already approved" : "Not approved yet") +
-      `</table>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GREEN}" style="border-radius:8px;">
-<a href="${SITE}/admin" style="display:inline-block;padding:14px 28px;${FONT}font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">Open admin</a>
-</td></tr></table>`,
+      `</table>` +
+      button(`${SITE}/admin`, "Open admin"),
     "Internal alert for the Zypdrive team.",
   );
+}
+
+export async function sendEmail(to: string, subject: string, text: string, html: string) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+      "Content-Type": "application/json",
+      "User-Agent": "zypdrive/1.0",
+    },
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: [TEAM_EMAIL], subject, text, html }),
+  });
+  if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
 }

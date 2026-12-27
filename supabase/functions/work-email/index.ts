@@ -1,14 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { codeEmail, riderCheckEmail } from "./template.ts";
+import { codeEmail, riderCheckEmail, sendEmail, TEAM_EMAIL } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const FROM = "Zypdrive <verify@zypdrive.com>";
-const TEAM_EMAIL = "contact@zypdrive.com";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -21,19 +18,6 @@ function json(body: unknown, status = 200) {
 function normalise(raw: unknown): string | null {
   const email = String(raw ?? "").trim().toLowerCase().replace(/\+[^@]*@/, "@");
   return email.length <= 254 && /^[a-z0-9._%'-]+@([a-z0-9-]+\.)+[a-z]{2,}$/.test(email) ? email : null;
-}
-
-async function sendEmail(to: string, subject: string, text: string, html: string) {
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
-      "Content-Type": "application/json",
-      "User-Agent": "zypdrive/1.0",
-    },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: [TEAM_EMAIL], subject, text, html }),
-  });
-  if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
 }
 
 // POST { email } sends a code. POST { code } confirms it.

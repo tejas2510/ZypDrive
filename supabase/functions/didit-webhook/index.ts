@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { KYC_EMAILS, kycEmail, sendEmail, SITE } from "../_shared/email.ts";
 
 // Whole-number floats (1.0) -> integers (1), recursively.
 function shortenFloats(v: unknown): unknown {
@@ -129,7 +130,12 @@ Deno.serve(async (req) => {
             ? "Some details need to be submitted again."
             : "Your verification wasn't completed in time.";
     }
-    await admin.from("kyc_verifications").upsert(
+    const { data: before } = await admin
+      .from("kyc_verifications")
+      .select("status")
+      .eq("user_id", vendorData)
+      .maybeSingle();
+    const { error: saveError } = await admin.from("kyc_verifications").upsert(
       {
         user_id: vendorData,
         session_id: parsed.session_id ? String(parsed.session_id) : null,
@@ -140,6 +146,30 @@ Deno.serve(async (req) => {
       },
       { onConflict: "user_id" },
     );
+    if (saveError) {
+      // Forget the event, so Didit's retry is processed instead of being skipped as a duplicate.
+      console.error("didit-webhook save failed", saveError);
+      if (eventId) await admin.from("didit_webhook_events").delete().eq("event_id", eventId);
+      return new Response("save failed", { status: 500 });
+    }
+
+    const message = KYC_EMAILS[status];
+    if (message && before?.status !== status) {
+      // The result is already saved, so a failed email must not make Didit retry.
+      try {
+        const { data } = await admin.auth.admin.getUserById(vendorData);
+        if (data.user?.email) {
+          await sendEmail(
+            data.user.email,
+            message.subject,
+            `${message.intro}\n\n${reason ? `Reason: ${reason}\n\n` : ""}${message.action}: ${SITE}${message.path}`,
+            kycEmail(status, reason),
+          );
+        }
+      } catch (e) {
+        console.error("didit-webhook email failed", e);
+      }
+    }
   } else {
     console.log("didit-webhook: unhandled payload", status, vendorData);
   }
