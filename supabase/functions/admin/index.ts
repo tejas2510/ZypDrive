@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { DECISION_EMAILS, decisionEmail, DOCUMENT_NAMES, documentRejectedEmail, sendEmail, SITE } from "../_shared/email.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
+import { riderFiles } from "../_shared/rider-files.ts";
+import { riderForm } from "../_shared/rider-form.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
 
 const corsHeaders = {
@@ -96,7 +98,8 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
 
-    const { action, user_id, domain, value, type, path, reason, coupon } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const { action, user_id, domain, value, type, path, reason, coupon } = body;
 
     if (action === "overview") {
       const balance = diditBalance();
@@ -215,6 +218,27 @@ Deno.serve(async (req) => {
         );
         return json({ documents });
       }
+      case "view_details": {
+        await log(action, rider.email);
+        const [details, documents] = await Promise.all([
+          db
+            .from("rider_details")
+            .select("plan, phone, emergency_name, emergency_phone, address_differs")
+            .eq("user_id", rider.id)
+            .maybeSingle(),
+          db.from("rider_documents").select("type, status, reason").eq("user_id", rider.id),
+        ]);
+        if (details.error || documents.error) throw details.error ?? documents.error;
+        return json({ details: details.data, documents: documents.data });
+      }
+      // The team filling in the rider's own form for them.
+      case "save_details":
+      case "start_upload":
+      case "finish_upload": {
+        await log(action, rider.email, type);
+        const { status, ...reply } = await riderForm(db, rider, body, false);
+        return json(reply, status);
+      }
       case "review_document": {
         const why = String(reason ?? "").trim();
         if (!DOCUMENT_NAMES[type] || !["approved", "rejected"].includes(value) || (value === "rejected" && !why)) {
@@ -281,6 +305,44 @@ Deno.serve(async (req) => {
         await log(action, rider.email, value);
         const { error } = await db.storage.from(HANDOVER_BUCKET).remove([`${rider.id}/${value}`]);
         if (error) throw error;
+        return json({ ok: true });
+      }
+      case "view_files": {
+        await log(action, rider.email);
+        return json({ files: await riderFiles(db, rider.id) });
+      }
+      case "start_file": {
+        const { data, error } = await files.createSignedUploadUrl(`${rider.id}/files/${crypto.randomUUID()}`);
+        if (error) throw error;
+        return json({ path: data.path, token: data.token });
+      }
+      case "add_file": {
+        const name = String(value ?? "").trim();
+        const filePath = String(path ?? "");
+        if (!name || name.length > 100 || !filePath.startsWith(`${rider.id}/files/`) || filePath.includes("..")) {
+          return json({ error: "bad_request" }, 400);
+        }
+        const { data: info, error: infoError } = await files.info(filePath);
+        if (infoError || !info) return json({ error: "The file did not arrive. Please try again." }, 400);
+        await log(action, rider.email, name);
+        const { error } = await db.from("rider_files").insert({ user_id: rider.id, name, path: filePath });
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      case "remove_file": {
+        const { data: file, error } = await db
+          .from("rider_files")
+          .select("name, path")
+          .eq("id", String(value))
+          .eq("user_id", rider.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!file) return json({ error: "That file is already gone." }, 404);
+        await log(action, rider.email, file.name);
+        const { error: fileError } = await files.remove([file.path]);
+        if (fileError) throw fileError;
+        const { error: rowError } = await db.from("rider_files").delete().eq("id", String(value));
+        if (rowError) throw rowError;
         return json({ ok: true });
       }
       case "set_handover_note": {

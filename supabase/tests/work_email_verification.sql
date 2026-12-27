@@ -169,6 +169,7 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.my_progress()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_work_email()', 'EXECUTE'), 'grants';
 END $$;

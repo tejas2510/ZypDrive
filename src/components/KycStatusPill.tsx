@@ -1,7 +1,8 @@
+import { KYC_FAILED } from "@/lib/riderStatus";
 import { cn } from "@/lib/utils";
 
 export const KYC_LOCKED = ["In Review", "Approved"];
-export const KYC_FAILED = ["Declined", "Resubmitted", "Expired", "Kyc Expired", "Abandoned"];
+export { KYC_FAILED };
 
 export function KycStatusPill({ status }: { status: string }) {
   const kind =

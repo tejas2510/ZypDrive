@@ -6,12 +6,12 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { KycStatusPill, KYC_FAILED } from "@/components/KycStatusPill";
+import { KYC_FAILED } from "@/components/KycStatusPill";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
 import ProgressCard, { type Progress } from "@/components/ProgressCard";
+import RiderStatusPill from "@/components/RiderStatusPill";
 import WorkEmailCard from "@/components/WorkEmailCard";
-import { KYC_LABEL } from "./Kyc";
 
 export default function Profile() {
   const { user, loading } = useSession();
@@ -59,17 +59,16 @@ export default function Profile() {
             <div className="font-medium break-all">{user?.email ?? "—"}</div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div>
-              <div className="text-sm text-muted-foreground">Identity check</div>
-              <div className="font-medium">{KYC_LABEL[status] ?? status}</div>
+          {progress && (
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">Status</div>
+              <RiderStatusPill rider={progress} />
             </div>
-<KycStatusPill status={status} />
-          </div>
+          )}
 
           {KYC_FAILED.includes(status) && (
             <p className="text-sm rounded-md bg-destructive/10 p-3">
-              <span className="font-semibold text-destructive">Reason: </span>
+              <span className="font-semibold text-destructive">ID check: </span>
               {reason ?? "Please try again with clear photos in good light."}
             </p>
           )}
