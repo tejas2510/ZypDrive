@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { codeEmail, riderCheckEmail } from "./template.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +23,7 @@ function normalise(raw: unknown): string | null {
   return email.length <= 254 && /^[a-z0-9._%'-]+@([a-z0-9-]+\.)+[a-z]{2,}$/.test(email) ? email : null;
 }
 
-async function sendEmail(to: string, subject: string, text: string) {
+async function sendEmail(to: string, subject: string, text: string, html: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -30,7 +31,7 @@ async function sendEmail(to: string, subject: string, text: string) {
       "Content-Type": "application/json",
       "User-Agent": "zypdrive/1.0",
     },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: [TEAM_EMAIL], subject, text }),
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: [TEAM_EMAIL], subject, text, html }),
   });
   if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
 }
@@ -77,6 +78,7 @@ Deno.serve(async (req) => {
           `${user.email} confirmed the work email ${row?.email}.` +
             (result === "pending" ? " This company is not approved yet." : "") +
             `\n\nDo the final check and turn on payment here: https://www.zypdrive.com/admin`,
+          riderCheckEmail(user.email ?? "", row?.email ?? "", result === "approved"),
         ).catch((e) => console.error("work-email team alert failed", e));
       }
       return json({ result });
@@ -98,6 +100,7 @@ Deno.serve(async (req) => {
         `${code} is your Zypdrive code`,
         `Your Zypdrive work email code is ${code}. It works for 10 minutes.\n\n` +
           `If you did not ask for this, ignore this email.`,
+        codeEmail(code),
       );
     }
     return json({ result });
