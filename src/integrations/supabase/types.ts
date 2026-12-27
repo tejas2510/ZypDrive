@@ -10,10 +10,81 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
+      admin_log: {
+        Row: {
+          action: string
+          admin_email: string
+          created_at: string
+          id: number
+          target: string | null
+          value: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_email: string
+          created_at?: string
+          id?: never
+          target?: string | null
+          value?: string | null
+        }
+        Update: {
+          action?: string
+          admin_email?: string
+          created_at?: string
+          id?: never
+          target?: string | null
+          value?: string | null
+        }
+        Relationships: []
+      }
+      admins: {
+        Row: {
+          added_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      company_domains: {
+        Row: {
+          created_at: string
+          domain: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domain: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          status?: string
+        }
+        Relationships: []
+      }
       contact_messages: {
         Row: {
           created_at: string
@@ -23,6 +94,7 @@ export type Database = {
           name: string
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -46,6 +118,7 @@ export type Database = {
           event_id: string
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           received_at?: string
@@ -68,6 +141,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision?: Json | null
@@ -90,15 +164,174 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "kyc_verifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      rider_payments: {
+        Row: {
+          enabled: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_payments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      work_email_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          email: string
+          id: number
+          used: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          email: string
+          id?: never
+          used?: boolean
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          email?: string
+          id?: never
+          used?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_email_codes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      work_email_verifications: {
+        Row: {
+          domain: string
+          email: string
+          user_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          domain: string
+          email: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          domain?: string
+          email?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_email_verifications_domain_fkey"
+            columns: ["domain"]
+            isOneToOne: false
+            referencedRelation: "company_domains"
+            referencedColumns: ["domain"]
+          },
+          {
+            foreignKeyName: "work_email_verifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
     }
     Views: {
-      [_ in never]: never
+      riders: {
+        Row: {
+          kyc_reason: string | null
+          kyc_status: string | null
+          last_sign_in_at: string | null
+          login_blocked: boolean | null
+          login_email: string | null
+          payment_enabled: boolean | null
+          payment_switch: boolean | null
+          reverify_by: string | null
+          signed_up_at: string | null
+          user_id: string | null
+          work_email: string | null
+          work_email_status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
+      admin_riders: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          kyc_reason: string | null
+          kyc_status: string | null
+          last_sign_in_at: string | null
+          login_blocked: boolean | null
+          login_email: string | null
+          payment_enabled: boolean | null
+          payment_switch: boolean | null
+          reverify_by: string | null
+          signed_up_at: string | null
+          user_id: string | null
+          work_email: string | null
+          work_email_status: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "riders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      confirm_work_email_code: {
+        Args: { p_code: string; p_user_id: string }
+        Returns: string
+      }
+      create_work_email_code: {
+        Args: { p_code: string; p_email: string; p_user_id: string }
+        Returns: string
+      }
       my_work_email: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           payment_enabled: boolean
           reverify_by: string
