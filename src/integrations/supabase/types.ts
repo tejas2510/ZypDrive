@@ -199,6 +199,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address_differs?: boolean
           emergency_name: string
@@ -215,7 +216,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "rider_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       rider_documents: {
         Row: {
@@ -226,6 +235,7 @@ export type Database = {
           uploaded_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           path: string
           reason?: string | null
@@ -242,7 +252,15 @@ export type Database = {
           uploaded_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "rider_documents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "riders"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       rider_payments: {
         Row: {
@@ -351,6 +369,9 @@ export type Database = {
     Views: {
       riders: {
         Row: {
+          documents_status: string | null
+          emergency_name: string | null
+          emergency_phone: string | null
           kyc_reason: string | null
           kyc_status: string | null
           last_sign_in_at: string | null
@@ -358,6 +379,7 @@ export type Database = {
           login_email: string | null
           payment_enabled: boolean | null
           payment_switch: boolean | null
+          plan: string | null
           reverify_by: string | null
           signed_up_at: string | null
           user_id: string | null
@@ -372,6 +394,9 @@ export type Database = {
       admin_riders: {
         Args: Record<PropertyKey, never>
         Returns: {
+          documents_status: string | null
+          emergency_name: string | null
+          emergency_phone: string | null
           kyc_reason: string | null
           kyc_status: string | null
           last_sign_in_at: string | null
@@ -379,6 +404,7 @@ export type Database = {
           login_email: string | null
           payment_enabled: boolean | null
           payment_switch: boolean | null
+          plan: string | null
           reverify_by: string | null
           signed_up_at: string | null
           user_id: string | null
@@ -409,6 +435,10 @@ export type Database = {
           status: string
           work_email: string
         }[]
+      }
+      required_documents: {
+        Args: { p_address_differs: boolean; p_plan: string }
+        Returns: string[]
       }
     }
     Enums: {
