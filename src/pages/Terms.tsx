@@ -25,12 +25,11 @@ const sections = [
       <>
         <p>Before we hand over a scooter, please keep the following ready:</p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
-          <li>Aadhaar card</li>
-          <li>Driving licence</li>
-          <li>Permanent residential address proof</li>
-          <li>Current residential address proof</li>
-          <li>Work email, confirmed on your profile page every 6 months (Corporate plan)</li>
-          <li>Valid company ID (Corporate plan)</li>
+          <li>Aadhaar card and driving licence, for the online ID check</li>
+          <li>An emergency contact</li>
+          <li>Current address proof, only if you live at a different address from your Aadhaar</li>
+          <li>Corporate plan: your work email, confirmed every 6 months, and your company ID</li>
+          <li>Gig Rider plan: a screenshot of your delivery app profile</li>
           <li>Your own helmet (BYOH — bring your own helmet)</li>
           <li>
             Follow our Facebook, Instagram, X and LinkedIn pages for regular updates

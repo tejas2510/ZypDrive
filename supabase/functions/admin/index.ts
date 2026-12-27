@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { DOCUMENT_NAMES, documentRejectedEmail, sendEmail, SITE } from "../_shared/email.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
 
 const corsHeaders = {
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
 
-    const { action, user_id, domain, value } = await req.json().catch(() => ({}));
+    const { action, user_id, domain, value, type, path, reason } = await req.json().catch(() => ({}));
 
     if (action === "overview") {
       // shortcut: newest 1,000 riders and 200 messages and log lines, add paging when there are more
@@ -117,6 +118,49 @@ Deno.serve(async (req) => {
         return json({
           kyc: { status: data.status, reason: data.reason, fresh: !!fresh, decision: fresh ?? data.decision },
         });
+      }
+      case "view_documents": {
+        await log(action, rider.email);
+        const { data, error } = await db
+          .from("rider_documents")
+          .select("type, path, status, reason, uploaded_at")
+          .eq("user_id", rider.id)
+          .order("type");
+        if (error) throw error;
+        const documents = await Promise.all(
+          data.map(async (d) => {
+            const files = db.storage.from("rider-documents");
+            const [{ data: link }, { data: info }] = await Promise.all([files.createSignedUrl(d.path, 300), files.info(d.path)]);
+            return { ...d, url: link?.signedUrl ?? null, is_pdf: info?.contentType === "application/pdf" };
+          }),
+        );
+        return json({ documents });
+      }
+      case "review_document": {
+        const why = String(reason ?? "").trim();
+        if (!DOCUMENT_NAMES[type] || !["approved", "rejected"].includes(value) || (value === "rejected" && !why)) {
+          return json({ error: "bad_request" }, 400);
+        }
+        await log(action, rider.email, `${type}: ${value}${value === "rejected" ? ` (${why})` : ""}`);
+        // Matching the path makes sure the file being judged is the one the admin looked at.
+        const { data, error } = await db
+          .from("rider_documents")
+          .update({ status: value, reason: value === "rejected" ? why : null })
+          .eq("user_id", rider.id)
+          .eq("type", type)
+          .eq("path", String(path))
+          .select("type");
+        if (error) throw error;
+        if (!data.length) return json({ error: "The rider has replaced this file. Please open it again." }, 409);
+        if (value === "rejected") {
+          await sendEmail(
+            rider.email!,
+            `Please upload your ${DOCUMENT_NAMES[type]} again`,
+            `We could not accept the ${DOCUMENT_NAMES[type]} you uploaded.\n\nReason: ${why}\n\nUpload it again: ${SITE}/profile`,
+            documentRejectedEmail(type, why),
+          ).catch((e) => console.error("document email failed", e));
+        }
+        return json({ ok: true });
       }
       case "set_payment": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);

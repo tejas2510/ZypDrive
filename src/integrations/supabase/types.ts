@@ -190,6 +190,60 @@ export type Database = {
         }
         Relationships: []
       }
+      rider_details: {
+        Row: {
+          address_differs: boolean
+          emergency_name: string
+          emergency_phone: string
+          plan: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          address_differs?: boolean
+          emergency_name: string
+          emergency_phone: string
+          plan: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address_differs?: boolean
+          emergency_name?: string
+          emergency_phone?: string
+          plan?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      rider_documents: {
+        Row: {
+          path: string
+          reason: string | null
+          status: string
+          type: string
+          uploaded_at: string
+          user_id: string
+        }
+        Insert: {
+          path: string
+          reason?: string | null
+          status?: string
+          type: string
+          uploaded_at?: string
+          user_id: string
+        }
+        Update: {
+          path?: string
+          reason?: string | null
+          status?: string
+          type?: string
+          uploaded_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rider_payments: {
         Row: {
           enabled: boolean

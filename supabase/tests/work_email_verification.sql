@@ -1,4 +1,4 @@
--- Self-check for the work-email, payment and admin rules. Leaves nothing behind. Run it in the SQL editor: no error means it passed.
+-- Self-check for the work-email, payment, document and admin rules. Leaves nothing behind. Run it in the SQL editor: no error means it passed.
 BEGIN;
 DO $$
 DECLARE
@@ -50,6 +50,19 @@ BEGIN
   ASSERT public.confirm_work_email_code(a, '888888') = 'approved', 'new address confirmed';
   ASSERT NOT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'new work email needs a new final check';
 
+  -- documents: what is needed depends on the plan and address
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'no plan yet';
+  INSERT INTO public.rider_details (user_id, plan, emergency_name, emergency_phone, address_differs)
+  VALUES (b, 'gig', 'Test', '0000000', true);
+  INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'gig_profile', 'x'), (b, 'company_id', 'z');
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'address proof still needed';
+  INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'address_proof', 'y');
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'pending', 'all in';
+  UPDATE public.rider_documents SET status = 'approved' WHERE user_id = b AND type <> 'company_id';
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'approved', 'unneeded company ID is ignored';
+  UPDATE public.rider_documents SET status = 'rejected' WHERE user_id = b AND type = 'address_proof';
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'rejected', 'one rejected';
+
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
   ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '666666') = 'ok', 'send';
@@ -72,6 +85,9 @@ BEGIN
     AND NOT has_table_privilege('authenticated', 'public.riders', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.company_domains', 'UPDATE')
     AND NOT has_table_privilege('authenticated', 'public.rider_payments', 'UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.rider_documents', 'UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.rider_details', 'UPDATE')
+    AND NOT has_column_privilege('authenticated', 'public.rider_documents', 'path', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.admins', 'INSERT')
     AND NOT has_table_privilege('service_role', 'public.admins', 'INSERT')
     AND NOT has_table_privilege('service_role', 'public.admin_log', 'UPDATE')

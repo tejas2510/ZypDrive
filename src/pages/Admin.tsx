@@ -38,6 +38,19 @@ type Rider = {
   reverify_by: string | null;
   payment_switch: boolean;
   payment_enabled: boolean;
+  plan: string | null;
+  emergency_name: string | null;
+  emergency_phone: string | null;
+  documents_status: string;
+};
+type RiderDocument = {
+  type: string;
+  path: string;
+  status: string;
+  reason: string | null;
+  uploaded_at: string;
+  url: string | null;
+  is_pdf: boolean;
 };
 type Overview = {
   riders: Rider[];
@@ -45,9 +58,23 @@ type Overview = {
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   log: { id: number; admin_email: string; action: string; target: string | null; value: string | null; created_at: string }[];
 };
-type Action = { action: string; user_id?: string; domain?: string; value?: string | boolean };
+type Action = {
+  action: string;
+  user_id?: string;
+  domain?: string;
+  value?: string | boolean;
+  type?: string;
+  path?: string;
+  reason?: string;
+};
 
 const COMPANY_ORDER = ["pending", "approved", "blocked"];
+const PLAN_NAMES: Record<string, string> = { corporate: "Corporate", gig: "Gig Rider" };
+const DOCUMENT_NAMES: Record<string, string> = {
+  company_id: "Company ID",
+  gig_profile: "Delivery app profile",
+  address_proof: "Current address proof",
+};
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -148,6 +175,9 @@ export default function Admin() {
   // Kept with its rider's id, so a slow reply can never show under someone else.
   const [kyc, setKyc] = useState<{ user_id: string; result: KycResult | null }>();
   const [kycLoading, setKycLoading] = useState(false);
+  const [docs, setDocs] = useState<{ user_id: string; items: RiderDocument[] }>();
+  const [rejecting, setRejecting] = useState<RiderDocument>();
+  const [why, setWhy] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [confirm, setConfirm] = useState<{ text: string; body: Action; done: string }>();
   const userId = user?.id;
@@ -190,8 +220,28 @@ export default function Admin() {
     setKycLoading(false);
   }
 
+  async function showDocuments(user_id: string) {
+    try {
+      const { documents } = await call<{ documents: RiderDocument[] }>({ action: "view_documents", user_id });
+      setDocs({ user_id, items: documents });
+    } catch (e) {
+      toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
+    }
+  }
+
+  async function review(user_id: string, d: RiderDocument, value: "approved" | "rejected", reason?: string) {
+    await run(
+      { action: "review_document", user_id, type: d.type, path: d.path, value, reason },
+      value === "approved" ? "Document approved" : "Document rejected, and the rider was emailed",
+    );
+    setRejecting(undefined);
+    await showDocuments(user_id);
+  }
+
   function openRider(r: Rider) {
     setKyc(undefined);
+    setDocs(undefined);
+    setRejecting(undefined);
     setNewEmail(r.login_email);
     setOpenId(r.user_id);
   }
@@ -199,8 +249,17 @@ export default function Admin() {
   function switchPayment(r: Rider, value: boolean) {
     const body = { action: "set_payment", user_id: r.user_id, value };
     const done = value ? "Payment is on" : "Payment is off";
-    if (value && r.kyc_status !== "Approved") {
-      setConfirm({ text: `${r.login_email} has not passed the ID check. Turn on payment anyway?`, body, done });
+    const missing = [
+      r.kyc_status !== "Approved" && "the ID check",
+      r.documents_status !== "approved" && "their documents",
+      r.plan === "corporate" && r.work_email_status !== "approved" && "the work email check",
+    ].filter(Boolean);
+    if (value && missing.length > 0) {
+      setConfirm({
+        text: `${r.login_email} has not finished: ${missing.join(", ")}. Turn on payment anyway?`,
+        body,
+        done,
+      });
     } else {
       void run(body, done);
     }
@@ -226,6 +285,7 @@ export default function Admin() {
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
   const report = kyc && kyc.user_id === openId ? kyc.result : undefined;
+  const riderDocs = docs && docs.user_id === openId ? docs.items : undefined;
 
   return (
     <main className="container mx-auto px-4 py-8 space-y-6">
@@ -258,6 +318,7 @@ export default function Admin() {
               <TableRow>
                 <TableHead>Login email</TableHead>
                 <TableHead>ID check</TableHead>
+                <TableHead>Documents</TableHead>
                 <TableHead>Work email</TableHead>
                 <TableHead>Payment</TableHead>
                 <TableHead>Last sign-in</TableHead>
@@ -270,8 +331,10 @@ export default function Admin() {
                   <TableCell>
                     {r.login_email}
                     {r.login_blocked && <span className="ml-2 text-xs text-destructive">Login blocked</span>}
+                    {r.plan && <div className="text-xs text-muted-foreground">{PLAN_NAMES[r.plan]}</div>}
                   </TableCell>
                   <TableCell><KycStatusPill status={r.kyc_status ?? "Not Started"} /></TableCell>
+                  <TableCell>{{ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status]}</TableCell>
                   <TableCell>
                     {r.work_email ?? "—"}
                     {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
@@ -395,6 +458,63 @@ export default function Admin() {
                 {rider.kyc_reason && <p className="text-muted-foreground">{rider.kyc_reason}</p>}
                 {report === null && <p className="text-muted-foreground">This rider has not started the ID check.</p>}
                 {report && <KycReport result={report} />}
+              </div>
+
+              <div className="space-y-3">
+                <div className="font-medium">Plan and documents</div>
+                <p className="text-muted-foreground">
+                  {rider.plan
+                    ? `${PLAN_NAMES[rider.plan]}. Emergency contact: ${rider.emergency_name}, ${rider.emergency_phone}`
+                    : "The rider has not chosen a plan yet."}
+                </p>
+                <Button variant="outline" onClick={() => void showDocuments(rider.user_id)}>Show documents</Button>
+                {riderDocs?.length === 0 && <p className="text-muted-foreground">Nothing uploaded yet.</p>}
+                {riderDocs?.map((d) => (
+                  <section key={d.path} className="space-y-3 rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="font-semibold">{DOCUMENT_NAMES[d.type]}</h3>
+                      <span className="text-xs text-muted-foreground">{d.status}, uploaded {when(d.uploaded_at)}</span>
+                    </div>
+                    {d.url ? (
+                      <a href={d.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                        {d.is_pdf ? "Open PDF" : (
+                          <img src={d.url} alt={DOCUMENT_NAMES[d.type]} className="max-h-72 rounded-md border bg-muted object-contain" />
+                        )}
+                      </a>
+                    ) : <p>The file could not be opened.</p>}
+                    {d.reason && <p className="text-muted-foreground">Reason given: {d.reason}</p>}
+                    {rejecting?.path === d.path ? (
+                      <form
+                        className="flex flex-wrap gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void review(rider.user_id, d, "rejected", why);
+                        }}
+                      >
+                        <Input
+                          aria-label="Reason for rejecting"
+                          placeholder="Reason, sent to the rider"
+                          className="min-w-52 flex-1"
+                          autoFocus
+                          required
+                          maxLength={300}
+                          value={why}
+                          onChange={(e) => setWhy(e.target.value)}
+                        />
+                        <Button type="submit" variant="outline">Reject and email rider</Button>
+                      </form>
+                    ) : (
+                      <div className="flex gap-2">
+                        {d.status !== "approved" && (
+                          <Button variant="outline" onClick={() => void review(rider.user_id, d, "approved")}>Approve</Button>
+                        )}
+                        {d.status !== "rejected" && (
+                          <Button variant="outline" onClick={() => { setWhy(""); setRejecting(d); }}>Reject</Button>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                ))}
               </div>
 
               <div>

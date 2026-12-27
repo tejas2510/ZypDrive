@@ -120,20 +120,57 @@ export function codeEmail(code: string): string {
   );
 }
 
+const facts = (items: [string, string][]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">` +
+  items
+    .map(
+      ([name, value]) =>
+        `<tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #e7e2da;${FONT}font-size:14px;line-height:20px;color:${MUTED};" valign="top">${name}</td>` +
+        `<td style="padding:10px 0;border-bottom:1px solid #e7e2da;${FONT}font-size:14px;line-height:20px;font-weight:600;color:${INK};word-break:break-all;" valign="top">${escapeHtml(value)}</td></tr>`,
+    )
+    .join("") +
+  `</table>`;
+
+export function documentsEmail(loginEmail: string, plan: string): string {
+  return layout(
+    `${escapeHtml(loginEmail)} has uploaded all their documents.`,
+    "A rider's documents are ready to check",
+    paragraph("This rider has uploaded everything their plan needs.") +
+      facts([["Login email", loginEmail], ["Plan", plan === "gig" ? "Gig Rider" : "Corporate"]]) +
+      button(`${SITE}/admin`, "Open admin"),
+    "Internal alert for the Zypdrive team.",
+  );
+}
+
+export const DOCUMENT_NAMES: Record<string, string> = {
+  company_id: "company ID",
+  gig_profile: "delivery app profile",
+  address_proof: "current address proof",
+};
+
+export function documentRejectedEmail(type: string, reason: string): string {
+  const name = DOCUMENT_NAMES[type];
+  return layout(
+    `Please upload your ${name} again.`,
+    `Please upload your ${name} again`,
+    paragraph(`We could not accept the ${name} you uploaded.`) +
+      paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) +
+      button(`${SITE}/profile`, "Upload it again"),
+    "You got this because you uploaded a document on zypdrive.com. Questions? Just reply to this email.",
+  );
+}
+
 export function riderCheckEmail(loginEmail: string, workEmail: string, companyApproved: boolean): string {
-  const row = (name: string, value: string) =>
-    `<tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #e7e2da;${FONT}font-size:14px;line-height:20px;color:${MUTED};" valign="top">${name}</td>` +
-    `<td style="padding:10px 0;border-bottom:1px solid #e7e2da;${FONT}font-size:14px;line-height:20px;font-weight:600;color:${INK};word-break:break-all;" valign="top">${escapeHtml(value)}</td></tr>`;
   return layout(
     `${escapeHtml(workEmail)} is ready for your final check.`,
     "A corporate rider is ready to check",
     paragraph("This rider confirmed their work email. Do the final check, then turn on payment.") +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">` +
-      row("Login email", loginEmail) +
-      row("Work email", workEmail) +
-      row("Company", workEmail.split("@")[1] ?? "") +
-      row("Company status", companyApproved ? "Already approved" : "Not approved yet") +
-      `</table>` +
+      facts([
+        ["Login email", loginEmail],
+        ["Work email", workEmail],
+        ["Company", workEmail.split("@")[1] ?? ""],
+        ["Company status", companyApproved ? "Already approved" : "Not approved yet"],
+      ]) +
       button(`${SITE}/admin`, "Open admin"),
     "Internal alert for the Zypdrive team.",
   );
