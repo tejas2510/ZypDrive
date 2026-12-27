@@ -93,7 +93,7 @@ var get_my_account_default = defineTool3({
 });
 
 // src/lib/mcp/index.ts
-var projectRef = "zyouzmsxnythhcsupzat";
+var projectRef = "api";
 var mcp_default = defineMcp({
   name: "zypdrive-mcp",
   title: "Zypdrive",

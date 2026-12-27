@@ -1,4 +1,4 @@
-project_id = "zyouzmsxnythhcsupzat"
+project_id = "zypdrive"
 
 # These check the caller in their own code. The CLI default (true) would block them.
 [functions.didit-session]

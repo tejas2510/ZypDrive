@@ -1,0 +1,40 @@
+# Zypdrive changes on top of Supabase's official docker-compose.yml.
+# Realtime, Studio, Meta, imgproxy and the pooler are not used by the site, so they stay off.
+services:
+  studio: { profiles: ["unused"] }
+  realtime: { profiles: ["unused"] }
+  imgproxy: { profiles: ["unused"] }
+  supavisor: { profiles: ["unused"] }
+  # Needed only by Studio. Start both with: docker compose --profile unused up studio meta
+  meta: { profiles: ["unused"] }
+
+  # No port is opened on the server. Caddy in /opt/traccar reaches the gateway over the shared Docker network.
+  api-gw:
+    ports: !reset []
+    networks:
+      default:
+        aliases: [envoy, kong]
+      traccar_default:
+        aliases: [zypdrive-api]
+
+  auth:
+    environment:
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+
+  storage:
+    depends_on: !override
+      db: { condition: service_healthy }
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+
+  functions:
+    mem_limit: 1g
+    # RESEND_API_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET. Never in git.
+    env_file:
+      - path: ./secrets.env
+        required: false
+
+networks:
+  traccar_default:
+    external: true
