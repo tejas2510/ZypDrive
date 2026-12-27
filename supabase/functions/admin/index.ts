@@ -1,5 +1,16 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { DECISION_EMAILS, decisionEmail, DOCUMENT_NAMES, documentRejectedEmail, receipt, sendEmail, SITE } from "../_shared/email.ts";
+import {
+  claimRejectedEmail,
+  DECISION_EMAILS,
+  decisionEmail,
+  DOCUMENT_NAMES,
+  documentRejectedEmail,
+  payDetailsChangedEmail,
+  receipt,
+  sendEmail,
+  SITE,
+  TEAM_EMAIL,
+} from "../_shared/email.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
@@ -99,7 +110,7 @@ Deno.serve(async (req) => {
     };
 
     const body = await req.json().catch(() => ({}));
-    const { action, user_id, domain, value, type, path, reason, coupon, payment } = body;
+    const { action, user_id, domain, value, type, path, reason, coupon, payment, settings } = body;
 
     if (action === "overview") {
       const balance = diditBalance();
@@ -110,10 +121,11 @@ Deno.serve(async (req) => {
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
+        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc").maybeSingle(),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines, coupons] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, coupons, didit_balance: await balance });
+      const [riders, companies, messages, logLines, coupons, payment_settings] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, didit_balance: await balance });
     }
 
     if (action === "set_company") {
@@ -161,6 +173,42 @@ Deno.serve(async (req) => {
       if (error?.code === "23505") return json({ error: `${code} already exists. Please choose another code.` }, 400);
       if (error) throw error;
       return json({ ok: true, code });
+    }
+
+    if (action === "save_payment_settings") {
+      const text = (v: unknown) => String(v ?? "").trim() || null;
+      const next = {
+        payee_name: text(settings?.payee_name),
+        upi_id: text(settings?.upi_id),
+        bank_name: text(settings?.bank_name),
+        account_name: text(settings?.account_name),
+        account_number: text(String(settings?.account_number ?? "").replace(/\s/g, "")),
+        ifsc: text(String(settings?.ifsc ?? "").toUpperCase()),
+      };
+      if (Object.values(next).some((v) => v && v.length > 100)) return json({ error: "One of these is too long." }, 400);
+      if (next.upi_id && !/^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]+$/.test(next.upi_id)) {
+        return json({ error: "That UPI ID does not look right. It looks like name@bank." }, 400);
+      }
+      if (next.upi_id && !next.payee_name) return json({ error: "Enter the name riders see when they pay by UPI." }, 400);
+      const bank = [next.bank_name, next.account_name, next.account_number, next.ifsc];
+      if (bank.some(Boolean) && !bank.every(Boolean)) return json({ error: "Fill in all four bank boxes, or leave all four empty." }, 400);
+      if (next.account_number && !/^[0-9]{6,20}$/.test(next.account_number)) return json({ error: "Please check the account number." }, 400);
+      if (next.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(next.ifsc)) return json({ error: "Please check the IFSC. It has 11 characters, like ABCD0123456." }, 400);
+
+      const last4 = next.account_number && `account ending ${next.account_number.slice(-4)}`;
+      await log(action, next.upi_id ?? undefined, last4 ?? "no bank account");
+      const { error } = await db
+        .from("payment_settings")
+        .upsert({ only_row: true, ...next, updated_at: new Date().toISOString() }, { onConflict: "only_row" });
+      if (error) throw error;
+      // A changed account is how payments get stolen, so the team always hears about it.
+      await sendEmail(
+        TEAM_EMAIL,
+        "Your payment details were changed",
+        `${me.email} changed where riders send money. UPI: ${next.upi_id ?? "none"}. Bank: ${last4 ?? "none"}.\n\nIf this was not your team, change them back now: ${SITE}/admin`,
+        payDetailsChangedEmail(me.email ?? "", [["UPI ID", next.upi_id ?? "None"], ["Bank account", last4 ?? "None"]]),
+      ).catch((e) => console.error("payment details alert failed", e));
+      return json({ ok: true });
     }
 
     if (action === "set_coupon") {
@@ -279,7 +327,56 @@ Deno.serve(async (req) => {
           .eq("user_id", rider.id)
           .order("created_at");
         if (error) throw error;
-        return json({ payments: data });
+        const { data: claim, error: claimError } = await db
+          .from("payment_claims")
+          .select("id, amount, method, reference, created_at")
+          .eq("user_id", rider.id)
+          .eq("status", "pending")
+          .maybeSingle();
+        if (claimError) throw claimError;
+        return json({ payments: data, claim });
+      }
+      case "confirm_claim": {
+        const amount = body.amount;
+        if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) return json({ error: "Enter the amount in whole rupees." }, 400);
+        await log(action, rider.email, `₹${amount}`);
+        const { data: result, error } = await db.rpc("confirm_claim", {
+          p_id: String(value),
+          p_user_id: rider.id,
+          p_amount: amount,
+          p_admin: me.email,
+        });
+        if (error) throw error;
+        if (result === "gone") return json({ error: "This payment was already handled. Please refresh." }, 409);
+        if (result === "used") return json({ error: "That payment ID is already recorded, here or for another rider." }, 400);
+        return json({ ok: true });
+      }
+      case "reject_claim": {
+        const why = String(reason ?? "").trim();
+        if (!why || why.length > 300) return json({ error: "Please give a reason." }, 400);
+        await log(action, rider.email, why);
+        const { data, error } = await db
+          .from("payment_claims")
+          .update({ status: "rejected", reason: why })
+          .eq("id", String(value))
+          .eq("user_id", rider.id)
+          .eq("status", "pending")
+          .select("id");
+        if (error) throw error;
+        if (!data.length) return json({ error: "This payment was already handled. Please refresh." }, 409);
+        await sendEmail(
+          rider.email!,
+          "We could not find your payment",
+          `We could not confirm your payment.\n\nReason: ${why}\n\nCheck it here: ${SITE}/profile`,
+          claimRejectedEmail(why),
+        ).catch((e) => console.error("claim email failed", e));
+        return json({ ok: true });
+      }
+      case "set_started_on": {
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return json({ error: "Please check the date." }, 400);
+        await log(action, rider.email, value);
+        await saveRider({ started_on: value });
+        return json({ ok: true });
       }
       // Money the team collected or returned itself, by UPI, bank transfer or cash.
       case "add_payment": {
@@ -358,7 +455,16 @@ Deno.serve(async (req) => {
         if (!DECISION_EMAILS[value] || (value === "rejected" && !why)) return json({ error: "bad_request" }, 400);
         await log(action, rider.email, `${value}${value === "rejected" ? ` (${why})` : ""}`);
         const note = value === "rejected" ? why : null;
-        await saveRider({ decision: value, decision_reason: note });
+        // Approving starts the subscription today. Approving again, after a change of plan, keeps the first date.
+        const { data: before, error: beforeError } = await db
+          .from("rider_payments")
+          .select("started_on")
+          .eq("user_id", rider.id)
+          .maybeSingle();
+        if (beforeError) throw beforeError;
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        const started_on = value === "approved" ? before?.started_on ?? today : null;
+        await saveRider({ decision: value, decision_reason: note, started_on });
         // Already saved, so a failed email must not fail the request.
         const { subject, intro } = DECISION_EMAILS[value];
         const emailed = await sendEmail(

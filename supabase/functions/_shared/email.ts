@@ -164,7 +164,7 @@ export function documentRejectedEmail(type: string, reason: string): string {
 export const DECISION_EMAILS: Record<string, { subject: string; intro: string }> = {
   approved: {
     subject: "You're approved for your Zypdrive scooter",
-    intro: "Our team has finished checking your details and everything is in order. We will contact you to arrange your scooter handover.",
+    intro: "Our team has finished checking your details and your subscription has started. We will contact you to arrange your scooter handover.",
   },
   rejected: {
     subject: "We could not approve your Zypdrive application",
@@ -217,6 +217,46 @@ export function receipt(p: PaymentLine): { subject: string; text: string; html: 
       "You got this because you have an account on zypdrive.com. Questions? Just reply to this email.",
     ),
   };
+}
+
+/** Tells the team a rider says they have paid. */
+export function claimEmail(loginEmail: string, amount: number, method: string, reference: string): string {
+  return layout(
+    `Check your bank for ₹${amount.toLocaleString("en-IN")}.`,
+    "A rider says they have paid",
+    paragraph("Look for this payment in your bank or UPI app. Then confirm it in admin.") +
+      facts([
+        ["Login email", loginEmail],
+        ["Amount", `₹${amount.toLocaleString("en-IN")}`],
+        ["Paid by", METHOD_NAMES[method]],
+        ["Payment ID", reference],
+      ]) +
+      button(`${SITE}/admin`, "Open admin"),
+    "Internal alert for the Zypdrive team.",
+  );
+}
+
+export function claimRejectedEmail(reason: string): string {
+  return layout(
+    "Please check the payment ID and send it again.",
+    "We could not find your payment",
+    paragraph("We looked for your payment and could not confirm it.") +
+      paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) +
+      paragraph("If money left your account, reply to this email with a screenshot of the payment.") +
+      button(`${SITE}/profile`, "Check my payment"),
+    "You got this because you sent a payment ID on zypdrive.com.",
+  );
+}
+
+export function payDetailsChangedEmail(adminEmail: string, items: [string, string][]): string {
+  return layout(
+    "Riders now see new payment details.",
+    "Your payment details were changed",
+    paragraph(`${escapeHtml(adminEmail)} changed where riders send money. If this was not your team, change them back now and reset that admin's password.`) +
+      facts(items) +
+      button(`${SITE}/admin`, "Open admin"),
+    "Security alert for the Zypdrive team.",
+  );
 }
 
 export function riderCheckEmail(loginEmail: string, workEmail: string, companyApproved: boolean): string {

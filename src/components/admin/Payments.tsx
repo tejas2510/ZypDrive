@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { call } from "@/components/admin/api";
+import ClaimBox, { type Claim } from "@/components/admin/ClaimBox";
 import { day, METHODS, PURPOSES, rupees, type Payment } from "@/lib/payments";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
   onChange: () => Promise<void>;
 }) {
   const [lines, setLines] = useState<Line[]>();
+  const [claim, setClaim] = useState<Claim | null>(null);
   const [form, setForm] = useState({ ...EMPTY, purpose: firstPaid ? "rent" : "first" });
   const [paidOn, setPaidOn] = useState(today);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,9 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
 
   const refresh = useCallback(async () => {
     try {
-      setLines((await call<{ payments: Line[] }>({ action: "view_payments", user_id: userId })).payments);
+      const data = await call<{ payments: Line[]; claim: Claim | null }>({ action: "view_payments", user_id: userId });
+      setLines(data.payments);
+      setClaim(data.claim);
     } catch (e) {
       problem(e);
     }
@@ -103,6 +107,17 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
         </p>
       </div>
 
+      {claim && (
+        <ClaimBox
+          key={claim.id}
+          userId={userId}
+          claim={claim}
+          onDone={async () => {
+            await Promise.all([refresh(), onChange()]);
+          }}
+        />
+      )}
+
       {lines && lines.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {lines.map((l) => (
@@ -123,56 +138,59 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
         </ul>
       )}
 
-      <form className="space-y-3 rounded-lg border p-4" onSubmit={add}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="p-kind">What happened</Label>
-            <Select value={form.kind} onValueChange={(v) => set("kind", v)}>
-              <SelectTrigger id="p-kind"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="received">Rider paid us</SelectItem><SelectItem value="refund">We refunded the rider</SelectItem></SelectContent>
-            </Select>
+      <details>
+        <summary className="cursor-pointer font-medium text-primary">Record a payment or refund yourself</summary>
+        <form className="mt-3 space-y-3 rounded-lg border p-4" onSubmit={add}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="p-kind">What happened</Label>
+              <Select value={form.kind} onValueChange={(v) => set("kind", v)}>
+                <SelectTrigger id="p-kind"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="received">Rider paid us</SelectItem><SelectItem value="refund">We refunded the rider</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-amount">Amount (₹)</Label>
+              <Input id="p-amount" type="number" required min={1} max={1000000} step={1} value={form.amount} onChange={(e) => set("amount", e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-purpose">For</Label>
+              <Select value={form.purpose} onValueChange={(v) => set("purpose", v)}>
+                <SelectTrigger id="p-purpose"><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(PURPOSES).map(([k, name]) => <SelectItem key={k} value={k}>{name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-method">How</Label>
+              <Select value={form.method} onValueChange={(v) => set("method", v)}>
+                <SelectTrigger id="p-method"><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(METHODS).map(([k, name]) => <SelectItem key={k} value={k}>{name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-reference">UPI or bank reference (optional)</Label>
+              <Input id="p-reference" maxLength={60} autoComplete="off" value={form.reference} onChange={(e) => set("reference", e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-date">Date</Label>
+              <Input id="p-date" type="date" required max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-amount">Amount (₹)</Label>
-            <Input id="p-amount" type="number" required min={1} max={1000000} step={1} value={form.amount} onChange={(e) => set("amount", e.target.value)} />
+          {short > 0 && (
+            <div className="flex items-start gap-2 rounded-md bg-muted p-3">
+              <Checkbox id="p-settles" checked={form.settles} onCheckedChange={(v) => set("settles", v === true)} />
+              <Label htmlFor="p-settles" className="leading-5">
+                This is {rupees(short)} less than what's due. Accept it as the full first payment.
+              </Label>
+            </div>
+          )}
+          <div className="flex items-start gap-2">
+            <Checkbox id="p-email" checked={form.email_rider} onCheckedChange={(v) => set("email_rider", v === true)} />
+            <Label htmlFor="p-email" className="leading-5">Email the rider a receipt</Label>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-purpose">For</Label>
-            <Select value={form.purpose} onValueChange={(v) => set("purpose", v)}>
-              <SelectTrigger id="p-purpose"><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(PURPOSES).map(([k, name]) => <SelectItem key={k} value={k}>{name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-method">How</Label>
-            <Select value={form.method} onValueChange={(v) => set("method", v)}>
-              <SelectTrigger id="p-method"><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(METHODS).map(([k, name]) => <SelectItem key={k} value={k}>{name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-reference">UPI or bank reference (optional)</Label>
-            <Input id="p-reference" maxLength={60} autoComplete="off" value={form.reference} onChange={(e) => set("reference", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-date">Date</Label>
-            <Input id="p-date" type="date" required max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-          </div>
-        </div>
-        {short > 0 && (
-          <div className="flex items-start gap-2 rounded-md bg-muted p-3">
-            <Checkbox id="p-settles" checked={form.settles} onCheckedChange={(v) => set("settles", v === true)} />
-            <Label htmlFor="p-settles" className="leading-5">
-              This is {rupees(short)} less than what's due. Accept it as the full first payment.
-            </Label>
-          </div>
-        )}
-        <div className="flex items-start gap-2">
-          <Checkbox id="p-email" checked={form.email_rider} onCheckedChange={(v) => set("email_rider", v === true)} />
-          <Label htmlFor="p-email" className="leading-5">Email the rider a receipt</Label>
-        </div>
-        <Button type="submit" variant="outline" disabled={busy}>{refund ? "Save refund" : "Save payment"}</Button>
-      </form>
+          <Button type="submit" variant="outline" disabled={busy}>{refund ? "Save refund" : "Save payment"}</Button>
+        </form>
+      </details>
     </div>
   );
 }

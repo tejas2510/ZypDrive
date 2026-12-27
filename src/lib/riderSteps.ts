@@ -14,7 +14,7 @@ export function currentStep(p: Progress): Step {
   if (!IN.includes(p.documents_status)) return "details";
   if (p.plan !== "gig" && !IN.includes(p.work_email_status ?? "")) return "email";
   if (kyc === "In Review") return "kyc-wait";
-  return p.first_paid ? "check" : "pay";
+  return p.first_paid || p.payment_claimed ? "check" : "pay";
 }
 
 /** Position for "Step 2 of 4". Gig riders have no work email step. */

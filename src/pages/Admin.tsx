@@ -6,6 +6,7 @@ import { toast } from "@/hooks/use-toast";
 import { call } from "@/components/admin/api";
 import Coupons, { type Coupon } from "@/components/admin/Coupons";
 import Handover from "@/components/admin/Handover";
+import PaymentSettings, { type PaymentDetails } from "@/components/admin/PaymentSettings";
 import Payments from "@/components/admin/Payments";
 import RiderFiles from "@/components/admin/RiderFiles";
 import DocumentsCard from "@/components/DocumentsCard";
@@ -47,6 +48,8 @@ type Rider = {
   reverify_by: string | null;
   can_pay: boolean;
   first_paid: boolean;
+  payment_claimed: boolean;
+  started_on: string | null;
   paid_total: number;
   payment_blocked: boolean;
   decision: string | null;
@@ -74,6 +77,7 @@ type RiderDocument = {
 type Overview = {
   riders: Rider[];
   coupons: Coupon[];
+  payment_settings: PaymentDetails | null;
   companies: { domain: string; status: string; created_at: string }[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
@@ -300,7 +304,7 @@ export default function Admin() {
   const q = search.trim().toLowerCase();
   const waiting = (r: Rider) => riderStatus(r).color === "orange";
   // Riders waiting for our team come first, and those who have paid before the rest.
-  const urgency = (r: Rider) => (waiting(r) ? (r.first_paid ? 2 : 1) : 0);
+  const urgency = (r: Rider) => (waiting(r) ? (r.first_paid || r.payment_claimed ? 2 : 1) : 0);
   const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) => `${r.login_email} ${r.work_email ?? ""} ${r.phone ?? ""}`.toLowerCase().includes(q));
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
@@ -343,6 +347,7 @@ export default function Admin() {
           <TabsTrigger value="riders">Riders ({data.riders.length}{data.riders.some(waiting) && `, ${data.riders.filter(waiting).length} to check`})</TabsTrigger>
           <TabsTrigger value="companies">Companies{pending > 0 && ` (${pending} to check)`}</TabsTrigger>
           <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
+          <TabsTrigger value="pay">Payment details</TabsTrigger>
           <TabsTrigger value="messages">Messages ({data.messages.length})</TabsTrigger>
           <TabsTrigger value="log">Admin log</TabsTrigger>
         </TabsList>
@@ -384,7 +389,7 @@ export default function Admin() {
                     {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
                   </TableCell>
                   <TableCell>
-                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}
+                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.first_paid ? "Paid" : r.payment_claimed ? "Confirm payment" : r.can_pay ? "Ready to pay" : "Not ready"}
                     {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{when(r.last_sign_in_at)}</TableCell>
@@ -426,6 +431,10 @@ export default function Admin() {
 
         <TabsContent value="coupons">
           <Coupons coupons={data.coupons} used={used} onChange={load} />
+        </TabsContent>
+
+        <TabsContent value="pay">
+          <PaymentSettings details={data.payment_settings} onChange={load} />
         </TabsContent>
 
         <TabsContent value="messages" className="space-y-3">
@@ -633,6 +642,22 @@ export default function Admin() {
                     {rider.decision !== "rejected" && (
                       <Button variant="outline" onClick={() => { setWhy(""); setRejecting(undefined); setRefusing(true); }}>Reject rider</Button>
                     )}
+                  </div>
+                )}
+                {rider.decision === "approved" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="started-on">Subscription starts on</Label>
+                    <Input
+                      id="started-on"
+                      type="date"
+                      className="w-44"
+                      key={rider.started_on}
+                      defaultValue={rider.started_on ?? ""}
+                      onBlur={(e) => {
+                        const value = e.target.value;
+                        if (value && value !== rider.started_on) void run({ action: "set_started_on", user_id: rider.user_id, value }, "Start date changed");
+                      }}
+                    />
                   </div>
                 )}
                 <div className="flex items-center gap-2">

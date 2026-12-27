@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { claimEmail, sendEmail, SITE, TEAM_EMAIL } from "../_shared/email.ts";
 import { handoverPhotos } from "../_shared/handover.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
@@ -16,7 +17,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_handover.
+// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_handover, claim_payment.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -43,6 +44,32 @@ Deno.serve(async (req) => {
       ]);
       if (error) throw error;
       return json({ photos: handover, files: papers, note: team?.handover_note ?? null });
+    }
+
+    if (body.action === "claim_payment") {
+      const { data: result, error } = await db.rpc("claim_payment", {
+        p_user_id: user.id,
+        p_method: String(body.method ?? ""),
+        p_reference: String(body.reference ?? ""),
+      });
+      if (error) throw error;
+      if (result === "ok") {
+        const { data: claim, error: claimError } = await db
+          .from("payment_claims")
+          .select("amount, method, reference")
+          .eq("user_id", user.id)
+          .eq("status", "pending")
+          .single();
+        if (claimError) throw claimError;
+        // Already saved, so a failed alert must not fail the request.
+        await sendEmail(
+          TEAM_EMAIL,
+          `Payment to confirm: ₹${claim.amount} from ${user.email}`,
+          `${user.email} says they paid ₹${claim.amount}. Payment ID: ${claim.reference}.\n\nCheck your bank, then confirm it here: ${SITE}/admin`,
+          claimEmail(user.email ?? "", claim.amount, claim.method, claim.reference),
+        ).catch((e) => console.error("payment alert failed", e));
+      }
+      return json({ result });
     }
 
     const { status, ...reply } = await riderForm(db, user, body, true);

@@ -14,7 +14,10 @@ import PaymentsCard from "@/components/PaymentsCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import WorkEmailCard from "@/components/WorkEmailCard";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
+import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
+
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -96,12 +99,16 @@ export default function Profile() {
           </Notice>
         )}
         {step === "check" && (
-          <Notice title="Payment received. Thank you!">
-            <p className="text-muted-foreground">We're checking your details now. We'll email you, then hand over your scooter.</p>
+          <Notice title={progress?.first_paid ? "Payment received. Thank you!" : "We're checking your payment"}>
+            <p className="text-muted-foreground">
+              {progress?.first_paid
+                ? "We're checking your details now. We'll email you, then hand over your scooter."
+                : "Nothing to do now. We'll email you when we're done."}
+            </p>
           </Notice>
         )}
         {step === "done" && !emailExpired && (
-          <Notice title="You're approved">
+          <Notice title={progress?.started_on ? `Your subscription ${progress.started_on > today() ? "starts" : "started"} on ${day(progress.started_on)}` : "You're approved"}>
             <p className="text-muted-foreground">
               Need help with your scooter? Call{" "}
               <a className="text-primary hover:underline" href="tel:+919108721342">+91 91087 21342</a>.

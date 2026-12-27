@@ -153,6 +153,33 @@ BEGIN
   END;
   ASSERT (SELECT paid_total FROM public.riders WHERE user_id = a) = 0, 'one rider''s money never shows on another';
 
+  -- pay by QR: b is a gig rider who owes 10,500 and has been refunded in full
+  ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'signed out';
+  PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+  DELETE FROM public.payment_settings;
+  ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'nothing to show until the team fills it in';
+  INSERT INTO public.payment_settings (upi_id) VALUES ('test@bank');
+  ASSERT (SELECT upi_id FROM public.payment_details()) = 'test@bank', 'shown to a rider who can pay';
+  ASSERT public.claim_payment(b, 'upi', '1234') = 'invalid' AND public.claim_payment(b, 'upi', 'abcdefghij') = 'invalid'
+    AND public.claim_payment(b, 'cash', '612345678901') = 'invalid', 'not a payment ID';
+  INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (a, 5, 'other', 'upi', '999999999999', current_date, 't');
+  ASSERT public.claim_payment(b, 'upi', '999999999999') = 'used', 'already recorded for another rider';
+  ASSERT public.claim_payment(a, 'upi', '612345678901') = 'not_ready', 'cannot pay yet';
+  ASSERT public.claim_payment(b, 'upi', '6123 4567 8901') = 'ok', 'sent';
+  ASSERT (SELECT payment_claimed AND NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'a claim is not money';
+  ASSERT public.claim_payment(b, 'upi', '612345678902') = 'not_ready', 'one at a time';
+  UPDATE public.payment_claims SET status = 'rejected', reason = 'Not in our bank' WHERE user_id = b;
+  ASSERT (SELECT claim_problem = 'Not in our bank' AND NOT payment_claimed FROM public.my_progress()), 'told why';
+  UPDATE public.payment_claims SET created_at = now() - interval '1 minute';
+  ASSERT public.claim_payment(b, 'bank', '612345678901') = 'ok', 'can send the same ID again after a refusal';
+  ASSERT (SELECT claim_problem IS NULL AND payment_claimed FROM public.my_progress()), 'problem cleared';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), a, 10500, 't') = 'gone', 'wrong rider';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), b, 10500, 't') = 'ok', 'confirmed';
+  ASSERT (SELECT first_paid AND NOT payment_claimed AND paid_total = 10500 FROM public.riders WHERE user_id = b), 'counts as paid';
+  ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'hidden once paid';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'confirmed'), b, 10500, 't') = 'gone', 'cannot confirm twice';
+  PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
   ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '666666') = 'ok', 'send';
@@ -194,6 +221,11 @@ BEGIN
     AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
     AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')
     AND NOT has_function_privilege('anon', 'public.my_payments()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.payment_details()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.claim_payment(uuid, text, text)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.confirm_claim(uuid, uuid, int, text)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.payment_settings', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.payment_claims', 'INSERT')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_work_email()', 'EXECUTE'), 'grants';
 END $$;

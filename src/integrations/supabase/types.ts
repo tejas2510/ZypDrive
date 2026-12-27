@@ -446,6 +446,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           can_pay: boolean
+          claim_problem: string | null
           coupon_code: string | null
           decision: string | null
           decision_reason: string | null
@@ -458,7 +459,9 @@ export type Database = {
           monthly_price: number | null
           paid_total: number
           payment_blocked: boolean
+          payment_claimed: boolean
           plan: string | null
+          started_on: string | null
           work_email_status: string | null
         }[]
       }
@@ -468,6 +471,17 @@ export type Database = {
           reverify_by: string
           status: string
           work_email: string
+        }[]
+      }
+      payment_details: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_name: string | null
+          account_number: string | null
+          bank_name: string | null
+          ifsc: string | null
+          payee_name: string | null
+          upi_id: string | null
         }[]
       }
       required_documents: {
