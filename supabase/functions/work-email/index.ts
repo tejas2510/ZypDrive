@@ -52,16 +52,16 @@ Deno.serve(async (req) => {
 
       const [{ data: row }, { data: payment }] = await Promise.all([
         admin.from("work_email_verifications").select("email").eq("user_id", user.id).single(),
-        admin.from("rider_payments").select("enabled").eq("user_id", user.id).maybeSingle(),
+        admin.from("rider_payments").select("decision").eq("user_id", user.id).maybeSingle(),
       ]);
-      if (!payment?.enabled) {
+      if (payment?.decision !== "approved") {
         // The rider is already saved, so a failed alert must not fail the request.
         await sendEmail(
           TEAM_EMAIL,
           `Corporate rider to check: ${row?.email}`,
           `${user.email} confirmed the work email ${row?.email}.` +
             (result === "pending" ? " This company is not approved yet." : "") +
-            `\n\nDo the final check and turn on payment here: https://www.zypdrive.com/admin`,
+            `\n\nCheck them here: https://www.zypdrive.com/admin`,
           riderCheckEmail(user.email ?? "", row?.email ?? "", result === "approved"),
         ).catch((e) => console.error("work-email team alert failed", e));
       }

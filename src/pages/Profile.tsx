@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { KycStatusPill, KYC_LOCKED, KYC_FAILED } from "@/components/KycStatusPill";
+import { KycStatusPill, KYC_FAILED } from "@/components/KycStatusPill";
 import DocumentsCard from "@/components/DocumentsCard";
+import HandoverCard from "@/components/HandoverCard";
+import ProgressCard, { type Progress } from "@/components/ProgressCard";
 import WorkEmailCard from "@/components/WorkEmailCard";
 import { KYC_LABEL } from "./Kyc";
 
@@ -16,7 +18,7 @@ export default function Profile() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<string>("Not Started");
   const [reason, setReason] = useState<string | null>(null);
-  const [plan, setPlan] = useState<"corporate" | "gig" | null>(null);
+  const [progress, setProgress] = useState<Progress>();
 
   useEffect(() => {
     if (!loading && !user) navigate("/login?next=/profile", { replace: true });
@@ -35,8 +37,15 @@ export default function Profile() {
       });
   }, [user]);
 
-  const verified = status === "Approved";
-  const pending = !verified;
+  const loadProgress = useCallback(async () => {
+    const { data, error } = await supabase.rpc("my_progress");
+    if (error) console.error("progress failed to load", error);
+    else setProgress(data[0]);
+  }, []);
+
+  useEffect(() => {
+    if (user) void loadProgress();
+  }, [user, loadProgress]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -65,18 +74,7 @@ export default function Profile() {
             </p>
           )}
 
-          {pending && status !== "In Review" && (
-            <p className="text-sm text-muted-foreground">
-              You can keep browsing, but we'll need this done before your scooter is handed over.
-            </p>
-          )}
-
           <div className="flex flex-col sm:flex-row gap-3">
-            {!KYC_LOCKED.includes(status) && (
-              <Button asChild variant="hero" size="lg">
-                <Link to="/kyc">{KYC_FAILED.includes(status) ? "Verify again" : "Complete verification"}</Link>
-              </Button>
-            )}
             <Button
               variant="outline"
               size="lg"
@@ -89,8 +87,10 @@ export default function Profile() {
             </Button>
           </div>
         </Card>
-        {user && <DocumentsCard userId={user.id} onPlan={setPlan} />}
-        {user && plan !== "gig" && <WorkEmailCard />}
+        {progress && <ProgressCard progress={progress} onChange={loadProgress} />}
+        {user && <HandoverCard />}
+        {user && <DocumentsCard userId={user.id} onChange={loadProgress} />}
+        {user && progress?.plan !== "gig" && <WorkEmailCard onChange={loadProgress} />}
       </main>
       <Footer />
     </div>

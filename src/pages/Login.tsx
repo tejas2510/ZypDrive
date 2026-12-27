@@ -6,7 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import { KYC_LOCKED } from "@/components/KycStatusPill";
 import { Loader2 } from "lucide-react";
+
+/** Where to go after signing in. Riders on their way to their profile who still need the ID check go straight to it. */
+async function destination(next: string): Promise<string> {
+  if (next !== "/profile") return next;
+  const { data, error } = await supabase.rpc("my_progress");
+  if (error) return next;
+  return KYC_LOCKED.includes(data[0]?.kyc_status ?? "") ? next : "/kyc";
+}
 
 function sanitizeNext(raw: string | null): string {
   if (!raw) return "/profile";
@@ -43,14 +52,22 @@ export default function Login() {
   const [notice, setNotice] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
+  // Signing in, by password, code or an existing session, ends up here.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate(next, { replace: true });
-    });
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      // Outside the auth callback, because calling Supabase inside it can lock up.
+      setTimeout(async () => navigate(await destination(next), { replace: true }), 0);
+    };
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session) navigate(next, { replace: true });
+      if (session) leave();
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      left = true;
+      sub.subscription.unsubscribe();
+    };
   }, [navigate, next]);
 
   useEffect(() => {
@@ -121,7 +138,6 @@ export default function Login() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
-      navigate(next, { replace: true });
     } catch (err) {
       fail(err);
     } finally {

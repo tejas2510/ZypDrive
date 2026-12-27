@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { DOCUMENT_NAMES, documentRejectedEmail, sendEmail, SITE } from "../_shared/email.ts";
+import { DECISION_EMAILS, decisionEmail, DOCUMENT_NAMES, documentRejectedEmail, sendEmail, SITE } from "../_shared/email.ts";
+import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
 
 const corsHeaders = {
@@ -16,6 +17,12 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+// Easy to read out loud: no 0, O, 1, I or L.
+function randomCode(): string {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return "ZYP" + Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => letters[n % letters.length]).join("");
 }
 
 // Only call this on a token that auth.getUser() has already accepted.
@@ -89,7 +96,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
 
-    const { action, user_id, domain, value, type, path, reason } = await req.json().catch(() => ({}));
+    const { action, user_id, domain, value, type, path, reason, coupon } = await req.json().catch(() => ({}));
 
     if (action === "overview") {
       const balance = diditBalance();
@@ -99,10 +106,11 @@ Deno.serve(async (req) => {
         db.from("company_domains").select("domain, status, created_at").order("created_at", { ascending: false }),
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
+        db.from("coupons").select("*").order("created_at", { ascending: false }),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, didit_balance: await balance });
+      const [riders, companies, messages, logLines, coupons] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines, coupons, didit_balance: await balance });
     }
 
     if (action === "set_company") {
@@ -113,10 +121,65 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "add_coupon") {
+      const c = coupon ?? {};
+      const code = String(c.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || randomCode();
+      const lastDay = c.last_day || null;
+      if (code.length < 4 || code.length > 20) return json({ error: "A code needs 4 to 20 letters or numbers." }, 400);
+      const percent = c.unit === "percent";
+      if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > (percent ? 100 : 5999)) {
+        return json({ error: percent ? "The discount must be between 1% and 100%." : "The discount must be between ₹1 and ₹5,999 a month." }, 400);
+      }
+      if (!Number.isInteger(c.max_riders) || c.max_riders < 1 || c.max_riders > 100000) {
+        return json({ error: "Enter how many riders can use it." }, 400);
+      }
+      const onlyEmail = String(c.only_email ?? "").trim().toLowerCase() || null;
+      const onlyPlan = c.only_plan || null;
+      if (
+        typeof c.every_month !== "boolean" ||
+        (lastDay && !/^\d{4}-\d{2}-\d{2}$/.test(lastDay)) ||
+        (onlyPlan && !["corporate", "gig"].includes(onlyPlan))
+      ) {
+        return json({ error: "bad_request" }, 400);
+      }
+      if (onlyEmail && !onlyEmail.includes("@")) return json({ error: "Please check the rider's email." }, 400);
+      const discount = percent ? `${c.amount}%` : `₹${c.amount}`;
+      await log(action, code, `${discount} off ${c.every_month ? "every month" : "the first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
+      const { error } = await db.from("coupons").insert({
+        code,
+        rupees_off: percent ? null : c.amount,
+        percent_off: percent ? c.amount : null,
+        every_month: c.every_month,
+        max_riders: c.max_riders,
+        only_email: onlyEmail,
+        only_plan: onlyPlan,
+        last_day: lastDay,
+      });
+      if (error?.code === "23505") return json({ error: `${code} already exists. Please choose another code.` }, 400);
+      if (error) throw error;
+      return json({ ok: true, code });
+    }
+
+    if (action === "set_coupon") {
+      if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
+      await log(action, String(coupon), value ? "on" : "off");
+      const { error } = await db.from("coupons").update({ active: value }).eq("code", String(coupon));
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     // Everything below acts on one rider.
     const { data: target } = await db.auth.admin.getUserById(String(user_id));
     const rider = target?.user;
     if (!rider) return json({ error: "Rider not found." }, 404);
+
+    const saveRider = async (changes: Record<string, unknown>) => {
+      const { error } = await db
+        .from("rider_payments")
+        .upsert({ user_id: rider.id, ...changes, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
+    };
+    const files = db.storage.from("rider-documents");
 
     switch (action) {
       case "view_kyc": {
@@ -146,7 +209,6 @@ Deno.serve(async (req) => {
         if (error) throw error;
         const documents = await Promise.all(
           data.map(async (d) => {
-            const files = db.storage.from("rider-documents");
             const [{ data: link }, { data: info }] = await Promise.all([files.createSignedUrl(d.path, 300), files.info(d.path)]);
             return { ...d, url: link?.signedUrl ?? null, is_pdf: info?.contentType === "application/pdf" };
           }),
@@ -179,13 +241,52 @@ Deno.serve(async (req) => {
         }
         return json({ ok: true });
       }
-      case "set_payment": {
+      case "set_payment_blocked": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
         await log(action, rider.email, value);
-        const { error } = await db
-          .from("rider_payments")
-          .upsert({ user_id: rider.id, enabled: value, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        await saveRider({ blocked: value });
+        return json({ ok: true });
+      }
+      case "set_decision": {
+        const why = String(reason ?? "").trim();
+        if (!DECISION_EMAILS[value] || (value === "rejected" && !why)) return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, `${value}${value === "rejected" ? ` (${why})` : ""}`);
+        const note = value === "rejected" ? why : null;
+        await saveRider({ decision: value, decision_reason: note });
+        // Already saved, so a failed email must not fail the request.
+        const { subject, intro } = DECISION_EMAILS[value];
+        const emailed = await sendEmail(
+          rider.email!,
+          subject,
+          `${intro}${note ? `\n\nReason: ${note}` : ""}\n\n${SITE}/profile`,
+          decisionEmail(value, note),
+        ).then(() => true, (e) => {
+          console.error("decision email failed", e);
+          return false;
+        });
+        return json({ ok: true, emailed });
+      }
+      case "view_handover": {
+        await log(action, rider.email);
+        return json({ photos: await handoverPhotos(db, rider.id) });
+      }
+      case "add_handover_photo": {
+        await log(action, rider.email);
+        const { data, error } = await db.storage.from(HANDOVER_BUCKET).createSignedUploadUrl(`${rider.id}/${crypto.randomUUID()}`);
         if (error) throw error;
+        return json({ path: data.path, token: data.token });
+      }
+      case "remove_handover_photo": {
+        if (typeof value !== "string" || !/^[0-9a-f-]{36}$/.test(value)) return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        const { error } = await db.storage.from(HANDOVER_BUCKET).remove([`${rider.id}/${value}`]);
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      case "set_handover_note": {
+        if (typeof value !== "string" || value.length > 2000) return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        await saveRider({ handover_note: value.trim() || null });
         return json({ ok: true });
       }
       case "set_kyc": {

@@ -69,6 +69,7 @@ const stages: Stage[] = [
     points: [
       "12-month rental agreement, explained line by line",
       "Refundable deposit as per your plan + first month's rental in advance",
+      "Pay as soon as your ID check passes. If we can't approve you after that, you get a full refund",
       "Insurance and RTO paperwork stay with us — nothing for you to chase",
       "All vehicles are owned by ZYPDRIVE E-MOBILITY",
     ],

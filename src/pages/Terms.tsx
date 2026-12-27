@@ -57,6 +57,11 @@ const sections = [
           the advance rental for the unused portion is non-refundable.
         </li>
         <li>
+          You can pay once your online ID check has passed and your documents are uploaded. We check your
+          details after payment. If we cannot approve you, we refund{" "}
+          <span className="font-medium text-foreground">everything you paid</span>.
+        </li>
+        <li>
           Both plans include <span className="font-medium text-foreground">unlimited kilometres</span>. There
           is no extra charge per km.
         </li>

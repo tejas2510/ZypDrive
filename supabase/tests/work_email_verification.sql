@@ -19,9 +19,67 @@ BEGIN
   ASSERT public.confirm_work_email_code(a, '111111') = 'code_expired', 'code works once';
   ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'pending', 'waits for team';
   UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
-  ASSERT NOT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'payment is off until the final check';
-  INSERT INTO public.rider_payments (user_id, enabled) VALUES (a, true);
-  ASSERT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'team opened payment';
+  UPDATE public.company_domains SET status = 'pending' WHERE domain = 'acme.invalid';
+
+  -- payment opens by itself once the ID check passes and everything is handed in
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'nothing done yet';
+  INSERT INTO public.rider_details (user_id, plan, phone, emergency_name, emergency_phone)
+  VALUES (a, 'corporate', '0000000', 'Test', '0000000');
+  INSERT INTO public.rider_documents (user_id, type, path) VALUES (a, 'company_id', 'a');
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'no ID check';
+  INSERT INTO public.kyc_verifications (user_id, status) VALUES (a, 'In Review');
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'ID check not passed';
+  UPDATE public.kyc_verifications SET status = 'Approved' WHERE user_id = a;
+  ASSERT (SELECT can_pay FROM public.riders WHERE user_id = a), 'pays before the team has checked anything';
+  UPDATE public.rider_documents SET status = 'rejected' WHERE user_id = a;
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'rejected document';
+  UPDATE public.rider_documents SET status = 'approved' WHERE user_id = a;
+  UPDATE public.rider_details SET phone = NULL WHERE user_id = a;
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'no phone number';
+  UPDATE public.rider_details SET phone = '0000000' WHERE user_id = a;
+  INSERT INTO public.rider_payments (user_id, blocked) VALUES (a, true);
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'team blocked payment';
+  UPDATE public.rider_payments SET blocked = false, decision = 'rejected' WHERE user_id = a;
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'team rejected the rider';
+  UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = a;
+  ASSERT (SELECT can_pay FROM public.riders WHERE user_id = a), 'team approved the rider';
+
+  -- coupons: one per rider, limited uses, and only while they are on
+  ASSERT (SELECT (monthly_price, first_month, later_months, deposit) = (6000, 6000, 6000, 2000) FROM public.riders WHERE user_id = a), 'corporate price';
+  INSERT INTO public.coupons (code, rupees_off, every_month, last_day) VALUES
+    ('ONCE500', 500, false, NULL), ('ALWAYS700', 700, true, NULL),
+    ('LASTDAY', 100, true, (now() AT TIME ZONE 'Asia/Kolkata')::date), ('OLD100', 100, true, (now() AT TIME ZONE 'Asia/Kolkata')::date - 1);
+  INSERT INTO public.coupons (code, rupees_off, every_month, active) VALUES ('OFF100', 100, true, false);
+  INSERT INTO public.coupons (code, percent_off, every_month, only_email, only_plan) VALUES
+    ('FORASHA', 15, true, 'a@test.invalid', NULL), ('FORBINA', 15, true, 'b@test.invalid', NULL),
+    ('GIGONLY', 10, true, NULL, 'gig'), ('CORP10', 10, true, NULL, 'corporate');
+  ASSERT public.use_coupon('ONCE500') = 'invalid', 'must be signed in';
+  PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  ASSERT public.use_coupon('NOPE') = 'invalid' AND public.use_coupon('') = 'invalid', 'unknown code';
+  ASSERT public.use_coupon('OLD100') = 'invalid' AND public.use_coupon('OFF100') = 'invalid', 'ended or turned off';
+  ASSERT public.use_coupon('lastday') = 'ok', 'still works on its last day';
+  ASSERT public.use_coupon('FORBINA') = 'invalid', 'made for someone else';
+  ASSERT public.use_coupon('GIGONLY') = 'wrong_plan', 'made for the other plan';
+  ASSERT public.use_coupon('FORASHA') = 'ok', 'made for this rider';
+  ASSERT (SELECT (first_month, later_months) = (5100, 5100) FROM public.riders WHERE user_id = a), 'percent off';
+  ASSERT public.use_coupon('CORP10') = 'ok', 'made for this plan';
+  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = a;
+  ASSERT (SELECT first_month FROM public.riders WHERE user_id = a) = 7500, 'a plan code gives nothing on the other plan';
+  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = a;
+  ASSERT public.use_coupon(' once-500 ') = 'ok', 'typed loosely';
+  ASSERT (SELECT (first_month, later_months, deposit) = (5500, 6000, 2000) FROM public.riders WHERE user_id = a), 'first month only';
+  ASSERT public.use_coupon('ONCE500') = 'ok', 'typing it twice is harmless';
+  PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+  ASSERT public.use_coupon('ONCE500') = 'used_up', 'one rider only';
+  ASSERT (SELECT coupon_code FROM public.my_progress()) IS NULL, 'a refused code changes nothing';
+  PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  ASSERT public.use_coupon('ALWAYS700') = 'ok', 'a new code replaces the old one';
+  ASSERT (SELECT (first_month, later_months) = (5300, 5300) FROM public.my_progress()), 'every month';
+  UPDATE public.coupons SET active = false WHERE code = 'ALWAYS700';
+  ASSERT (SELECT first_month FROM public.riders WHERE user_id = a) = 5300, 'riders keep a code that is turned off later';
+  PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+
+  UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
   ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'approved';
 
   -- one work email cannot unlock two accounts
@@ -36,24 +94,29 @@ BEGIN
   ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'still valid';
   UPDATE public.work_email_verifications SET verified_at = now() - interval '6 months' WHERE user_id = a;
   ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'expired', 'expired';
-  ASSERT NOT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'payment closes on expiry';
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'payment closes on expiry';
   UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
   ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '555555') = 'ok', 'resend';
   ASSERT public.confirm_work_email_code(a, '555555') = 'approved', 're-verified';
   ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'valid again';
-  ASSERT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'same email keeps payment on';
+  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) = 'approved', 'same email keeps the approval';
   UPDATE public.company_domains SET status = 'blocked' WHERE domain = 'acme.invalid';
-  ASSERT NOT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'payment closes when the company is blocked';
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'payment closes when the company is blocked';
   UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
   UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
   ASSERT public.create_work_email_code(a, 'asha.new@acme.invalid', '888888') = 'ok', 'new address';
   ASSERT public.confirm_work_email_code(a, '888888') = 'approved', 'new address confirmed';
-  ASSERT NOT (SELECT payment_enabled FROM public.riders WHERE user_id = a), 'new work email needs a new final check';
+  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) IS NULL, 'new work email needs a new approval';
+  UPDATE public.rider_payments SET decision = 'rejected' WHERE user_id = a;
+  UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
+  ASSERT public.create_work_email_code(a, 'asha.two@acme.invalid', '121212') = 'ok', 'third address';
+  ASSERT public.confirm_work_email_code(a, '121212') = 'approved', 'third address confirmed';
+  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) = 'rejected', 'a new work email cannot undo a rejection';
 
   -- documents: what is needed depends on the plan and address
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'no plan yet';
-  INSERT INTO public.rider_details (user_id, plan, emergency_name, emergency_phone, address_differs)
-  VALUES (b, 'gig', 'Test', '0000000', true);
+  INSERT INTO public.rider_details (user_id, plan, phone, emergency_name, emergency_phone, address_differs)
+  VALUES (b, 'gig', '0000000', 'Test', '0000000', true);
   INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'gig_profile', 'x'), (b, 'company_id', 'z');
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'address proof still needed';
   INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'address_proof', 'y');
@@ -62,6 +125,13 @@ BEGIN
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'approved', 'unneeded company ID is ignored';
   UPDATE public.rider_documents SET status = 'rejected' WHERE user_id = b AND type = 'address_proof';
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'rejected', 'one rejected';
+  UPDATE public.rider_documents SET status = 'pending' WHERE user_id = b;
+  INSERT INTO public.kyc_verifications (user_id, status) VALUES (b, 'Approved');
+  ASSERT (SELECT can_pay FROM public.riders WHERE user_id = b), 'gig rider needs no work email';
+  ASSERT (SELECT (first_month, deposit) = (7500, 3000) FROM public.riders WHERE user_id = b), 'gig price';
+  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = b;
+  UPDATE public.work_email_verifications SET verified_at = now() - interval '7 months' WHERE user_id = b;
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = b), 'corporate rider needs a valid work email';
 
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
@@ -96,6 +166,10 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.confirm_work_email_code(uuid, text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.create_work_email_code(uuid, text, text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_work_email()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.my_progress()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
+    AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_work_email()', 'EXECUTE'), 'grants';
 END $$;
 ROLLBACK;

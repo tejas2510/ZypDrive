@@ -77,7 +77,7 @@ export function resetEmail(url: string): string {
 export const KYC_EMAILS: Record<string, { subject: string; intro: string; action: string; path: string }> = {
   Approved: {
     subject: "Your ID check is approved",
-    intro: "Good news: your ID check is complete and approved. There is nothing more to do for this step.",
+    intro: "Good news: your ID check is approved. Next, add your details and documents on your profile.",
     action: "Open my profile",
     path: "/profile",
   },
@@ -160,11 +160,35 @@ export function documentRejectedEmail(type: string, reason: string): string {
   );
 }
 
+/** The team's decision after checking a rider. */
+export const DECISION_EMAILS: Record<string, { subject: string; intro: string }> = {
+  approved: {
+    subject: "You're approved for your Zypdrive scooter",
+    intro: "Our team has finished checking your details and everything is in order. We will contact you to arrange your scooter handover.",
+  },
+  rejected: {
+    subject: "We could not approve your Zypdrive application",
+    intro: "We have checked your details and cannot approve your application. If you have already paid, we will refund you in full.",
+  },
+};
+
+export function decisionEmail(value: string, reason: string | null): string {
+  const { subject, intro } = DECISION_EMAILS[value];
+  return layout(
+    intro,
+    subject,
+    paragraph(intro) +
+      (reason ? paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) : "") +
+      button(`${SITE}/profile`, "Open my profile"),
+    "You got this because you applied for a scooter on zypdrive.com. Questions? Just reply to this email.",
+  );
+}
+
 export function riderCheckEmail(loginEmail: string, workEmail: string, companyApproved: boolean): string {
   return layout(
     `${escapeHtml(workEmail)} is ready for your final check.`,
     "A corporate rider is ready to check",
-    paragraph("This rider confirmed their work email. Do the final check, then turn on payment.") +
+    paragraph("This rider confirmed their work email. Check them before you hand over a scooter.") +
       facts([
         ["Login email", loginEmail],
         ["Work email", workEmail],

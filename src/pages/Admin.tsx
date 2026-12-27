@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import { toast } from "@/hooks/use-toast";
+import { call } from "@/components/admin/api";
+import Coupons, { type Coupon } from "@/components/admin/Coupons";
+import Handover from "@/components/admin/Handover";
 import KycReport, { type KycResult } from "@/components/KycReport";
 import { KycStatusPill } from "@/components/KycStatusPill";
 import {
@@ -36,9 +39,17 @@ type Rider = {
   work_email: string | null;
   work_email_status: string | null;
   reverify_by: string | null;
-  payment_switch: boolean;
-  payment_enabled: boolean;
+  can_pay: boolean;
+  payment_blocked: boolean;
+  decision: string | null;
+  decision_reason: string | null;
+  handover_note: string | null;
+  first_month: number | null;
+  later_months: number | null;
+  deposit: number | null;
+  coupon_code: string | null;
   plan: string | null;
+  phone: string | null;
   emergency_name: string | null;
   emergency_phone: string | null;
   documents_status: string;
@@ -54,6 +65,7 @@ type RiderDocument = {
 };
 type Overview = {
   riders: Rider[];
+  coupons: Coupon[];
   companies: { domain: string; status: string; created_at: string }[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
@@ -81,18 +93,12 @@ const DOCUMENT_NAMES: Record<string, string> = {
   address_proof: "Current address proof",
 };
 
+const rupees = (n: number | null) => `₹${(n ?? 0).toLocaleString("en-IN")}`;
+const price = (r: Rider) =>
+  r.first_month === r.later_months ? `${rupees(r.first_month)} a month` : `${rupees(r.first_month)} first month, then ${rupees(r.later_months)}`;
+
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
-
-async function call<T>(body: Action): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>("admin", { body });
-  if (error) {
-    const response = (error as { context?: unknown }).context;
-    const detail = response instanceof Response ? await response.json().catch(() => null) : null;
-    throw new Error(detail?.error ?? "Could not reach the server.");
-  }
-  return data as T;
-}
 
 /** Second login step. Shown only to admins, and the server refuses admin requests without it. */
 function TwoStep({ onDone }: { onDone: () => void }) {
@@ -183,6 +189,7 @@ export default function Admin() {
   const [docs, setDocs] = useState<{ user_id: string; items: RiderDocument[] }>();
   const [rejecting, setRejecting] = useState<RiderDocument>();
   const [why, setWhy] = useState("");
+  const [refusing, setRefusing] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [confirm, setConfirm] = useState<{ text: string; body: Action; done: string }>();
   const userId = user?.id;
@@ -247,27 +254,24 @@ export default function Admin() {
     setKyc(undefined);
     setDocs(undefined);
     setRejecting(undefined);
+    setRefusing(false);
     setNewEmail(r.login_email);
     setOpenId(r.user_id);
   }
 
-  function switchPayment(r: Rider, value: boolean) {
-    const body = { action: "set_payment", user_id: r.user_id, value };
-    const done = value ? "Payment is on" : "Payment is off";
-    const missing = [
-      r.kyc_status !== "Approved" && "the ID check",
-      r.documents_status !== "approved" && "their documents",
-      r.plan === "corporate" && r.work_email_status !== "approved" && "the work email check",
-    ].filter(Boolean);
-    if (value && missing.length > 0) {
-      setConfirm({
-        text: `${r.login_email} has not finished: ${missing.join(", ")}. Turn on payment anyway?`,
-        body,
-        done,
-      });
-    } else {
-      void run(body, done);
+  async function decide(r: Rider, value: "approved" | "rejected", reason?: string) {
+    try {
+      const { emailed } = await call<{ emailed: boolean }>({ action: "set_decision", user_id: r.user_id, value, reason });
+      toast(
+        emailed
+          ? { title: `Rider ${value}, and emailed` }
+          : { title: `Rider ${value}, but the email did not go out`, description: "Please contact them yourself.", variant: "destructive" },
+      );
+      setRefusing(false);
+    } catch (e) {
+      toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
     }
+    await load();
   }
 
   if (gate === "mfa_required") return <TwoStep onDone={() => void load()} />;
@@ -285,10 +289,19 @@ export default function Admin() {
   if (!data) return <p className="p-8 text-sm text-muted-foreground">Loading…</p>;
 
   const q = search.trim().toLowerCase();
-  const riders = data.riders.filter((r) => `${r.login_email} ${r.work_email ?? ""}`.toLowerCase().includes(q));
+  const riders = data.riders.filter((r) => `${r.login_email} ${r.work_email ?? ""} ${r.phone ?? ""}`.toLowerCase().includes(q));
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
+  const unfinished = rider
+    ? [
+        rider.kyc_status !== "Approved" && "the ID check",
+        rider.documents_status !== "approved" && "approved documents",
+        rider.plan !== "gig" && rider.work_email_status !== "approved" && "an approved work email",
+      ].filter(Boolean)
+    : [];
+  const used: Record<string, number> = {};
+  for (const r of data.riders) if (r.coupon_code) used[r.coupon_code] = (used[r.coupon_code] ?? 0) + 1;
   const report = kyc && kyc.user_id === openId ? kyc.result : undefined;
   const riderDocs = docs && docs.user_id === openId ? docs.items : undefined;
 
@@ -316,6 +329,7 @@ export default function Admin() {
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="riders">Riders ({data.riders.length})</TabsTrigger>
           <TabsTrigger value="companies">Companies{pending > 0 && ` (${pending} to check)`}</TabsTrigger>
+          <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
           <TabsTrigger value="messages">Messages ({data.messages.length})</TabsTrigger>
           <TabsTrigger value="log">Admin log</TabsTrigger>
         </TabsList>
@@ -323,7 +337,7 @@ export default function Admin() {
         <TabsContent value="riders" className="space-y-4">
           <Input
             aria-label="Search riders"
-            placeholder="Search by login or work email"
+            placeholder="Search by email or phone"
             className="max-w-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -336,6 +350,7 @@ export default function Admin() {
                 <TableHead>Documents</TableHead>
                 <TableHead>Work email</TableHead>
                 <TableHead>Payment</TableHead>
+                <TableHead>Our check</TableHead>
                 <TableHead>Last sign-in</TableHead>
                 <TableHead />
               </TableRow>
@@ -355,15 +370,10 @@ export default function Admin() {
                     {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
                   </TableCell>
                   <TableCell>
-                    <Switch
-                      aria-label={`Payment for ${r.login_email}`}
-                      checked={r.payment_switch}
-                      onCheckedChange={(v) => switchPayment(r, v)}
-                    />
-                    {r.payment_switch && !r.payment_enabled && (
-                      <div className="text-xs text-destructive">Paused: work email {r.work_email_status}</div>
-                    )}
+                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.can_pay ? "Ready to pay" : "Not ready"}
+                    {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
                   </TableCell>
+                  <TableCell>{{ approved: "Approved", rejected: "Rejected" }[r.decision ?? ""] ?? "To do"}</TableCell>
                   <TableCell className="whitespace-nowrap">{when(r.last_sign_in_at)}</TableCell>
                   <TableCell><Button variant="outline" size="sm" onClick={() => openRider(r)}>Open</Button></TableCell>
                 </TableRow>
@@ -399,6 +409,10 @@ export default function Admin() {
               ))}
             </TableBody>
           </Table>
+        </TabsContent>
+
+        <TabsContent value="coupons">
+          <Coupons coupons={data.coupons} used={used} onChange={load} />
         </TabsContent>
 
         <TabsContent value="messages" className="space-y-3">
@@ -479,7 +493,7 @@ export default function Admin() {
                 <div className="font-medium">Plan and documents</div>
                 <p className="text-muted-foreground">
                   {rider.plan
-                    ? `${PLAN_NAMES[rider.plan]}. Emergency contact: ${rider.emergency_name}, ${rider.emergency_phone}`
+                    ? `${PLAN_NAMES[rider.plan]}. Phone: ${rider.phone ?? "not given"}. Emergency contact: ${rider.emergency_name}, ${rider.emergency_phone}`
                     : "The rider has not chosen a plan yet."}
                 </p>
                 <Button variant="outline" onClick={() => void showDocuments(rider.user_id)}>Show documents</Button>
@@ -524,7 +538,7 @@ export default function Admin() {
                           <Button variant="outline" onClick={() => void review(rider.user_id, d, "approved")}>Approve</Button>
                         )}
                         {d.status !== "rejected" && (
-                          <Button variant="outline" onClick={() => { setWhy(""); setRejecting(d); }}>Reject</Button>
+                          <Button variant="outline" onClick={() => { setWhy(""); setRefusing(false); setRejecting(d); }}>Reject</Button>
                         )}
                       </div>
                     )}
@@ -540,6 +554,70 @@ export default function Admin() {
                     : "Not confirmed"}
                 </p>
               </div>
+
+              <div className="space-y-3 rounded-lg border p-4">
+                <div>
+                  <div className="font-medium">
+                    Our check: {{ approved: "approved", rejected: "rejected" }[rider.decision ?? ""] ?? "not decided yet"}
+                  </div>
+                  <p className="text-muted-foreground">
+                    {rider.first_month !== null && `${price(rider)}, plus ${rupees(rider.deposit)} deposit${rider.coupon_code ? `, code ${rider.coupon_code}` : ""}. `}
+                    {rider.can_pay ? "Ready to pay. " : "Cannot pay yet. "}
+                    {rider.decision === "rejected"
+                      ? `Reason given: ${rider.decision_reason}. If they paid, refund them in full.`
+                      : unfinished.length > 0 && `Still missing: ${unfinished.join(", ")}.`}
+                  </p>
+                </div>
+                {refusing ? (
+                  <form
+                    className="flex flex-wrap gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void decide(rider, "rejected", why);
+                    }}
+                  >
+                    <Input
+                      aria-label="Reason for rejecting this rider"
+                      placeholder="Reason, sent to the rider"
+                      className="min-w-52 flex-1"
+                      autoFocus
+                      required
+                      maxLength={300}
+                      value={why}
+                      onChange={(e) => setWhy(e.target.value)}
+                    />
+                    <Button type="submit" variant="outline">Reject and email rider</Button>
+                    <Button type="button" variant="outline" onClick={() => setRefusing(false)}>Cancel</Button>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {rider.decision !== "approved" && (
+                      <Button
+                        variant="outline"
+                        disabled={unfinished.length > 0}
+                        onClick={() => void decide(rider, "approved")}
+                      >
+                        Approve and email rider
+                      </Button>
+                    )}
+                    {rider.decision !== "rejected" && (
+                      <Button variant="outline" onClick={() => { setWhy(""); setRejecting(undefined); setRefusing(true); }}>Reject rider</Button>
+                    )}
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="block-payment"
+                    checked={rider.payment_blocked}
+                    onCheckedChange={(value) =>
+                      void run({ action: "set_payment_blocked", user_id: rider.user_id, value }, value ? "Payment blocked" : "Payment allowed again")
+                    }
+                  />
+                  <Label htmlFor="block-payment">Stop this rider from paying</Label>
+                </div>
+              </div>
+
+              <Handover key={rider.user_id} userId={rider.user_id} note={rider.handover_note} onSaved={load} />
 
               <form
                 className="space-y-2"

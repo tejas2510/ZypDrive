@@ -6,12 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KycStatusPill } from "@/components/KycStatusPill";
 
-type WorkEmail = { work_email: string; status: string; payment_enabled: boolean; reverify_by: string };
+type WorkEmail = { work_email: string; status: string; reverify_by: string };
 
 function pillStatus(w: WorkEmail) {
   if (w.status === "expired") return "Expired";
   if (w.status === "blocked") return "Declined";
-  return w.payment_enabled ? "Approved" : "In Review";
+  return "Approved";
 }
 
 const PROBLEM: Record<string, string> = {
@@ -23,7 +23,7 @@ const PROBLEM: Record<string, string> = {
   email_taken: "This work email is already linked to another Zypdrive account.",
 };
 
-export default function WorkEmailCard() {
+export default function WorkEmailCard({ onChange }: { onChange: () => void }) {
   const [current, setCurrent] = useState<WorkEmail | null>();
   const [step, setStep] = useState<"status" | "email" | "code">("status");
   const [email, setEmail] = useState("");
@@ -68,7 +68,10 @@ export default function WorkEmailCard() {
       }
     } else {
       const result = await call({ code });
-      if (result === "approved" || result === "pending") await refresh();
+      if (result === "approved" || result === "pending") {
+        await refresh();
+        onChange();
+      }
     }
   }
 
@@ -88,10 +91,7 @@ export default function WorkEmailCard() {
       {step === "status" && current ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {current.payment_enabled
-              ? "Our team has finished the final check, so you're clear to pay. "
-              : "Your email is confirmed, so please carry on with the other steps. Payment opens after our team's final check. "}
-            Confirm your work email again by{" "}
+            Your work email is confirmed. Confirm it again by{" "}
             {new Date(current.reverify_by).toLocaleDateString("en-IN", { dateStyle: "long" })}, and show your company ID
             when you collect the scooter.
           </p>

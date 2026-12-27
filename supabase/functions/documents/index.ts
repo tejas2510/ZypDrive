@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { documentsEmail, sendEmail, SITE, TEAM_EMAIL } from "../_shared/email.ts";
+import { handoverPhotos } from "../_shared/handover.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +10,7 @@ const corsHeaders = {
 
 const BUCKET = "rider-documents";
 const TYPES = ["company_id", "gig_profile", "address_proof"];
+const PHONE = /^[0-9+\-\s()]{10,20}$/;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -17,7 +19,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload.
+// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_handover.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -37,20 +39,35 @@ Deno.serve(async (req) => {
     const files = db.storage.from(BUCKET);
     const body = await req.json().catch(() => ({}));
 
+    if (body.action === "view_handover") {
+      const [handover, { data: team, error }] = await Promise.all([
+        handoverPhotos(db, user.id),
+        db.from("rider_payments").select("handover_note").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (error) throw error;
+      return json({ photos: handover, note: team?.handover_note ?? null });
+    }
+
     if (body.action === "save_details") {
       const name = String(body.emergency_name ?? "").trim();
-      const phone = String(body.emergency_phone ?? "").trim();
+      const emergencyPhone = String(body.emergency_phone ?? "").trim();
+      const phone = String(body.phone ?? "").trim();
       if (!["corporate", "gig"].includes(body.plan)) return json({ error: "Please choose a plan." }, 400);
       if (!name || name.length > 100) return json({ error: "Please enter your emergency contact's name." }, 400);
-      if (!/^[0-9+\-\s()]{7,20}$/.test(phone)) return json({ error: "Please enter a valid phone number." }, 400);
+      if (!PHONE.test(phone)) return json({ error: "Please enter your phone number." }, 400);
+      if (!PHONE.test(emergencyPhone)) return json({ error: "Please enter a valid phone number for your emergency contact." }, 400);
+      if (phone.replace(/\D/g, "").slice(-10) === emergencyPhone.replace(/\D/g, "").slice(-10)) {
+        return json({ error: "Your emergency contact needs a different phone number from yours." }, 400);
+      }
 
       const { data: before } = await db.from("rider_details").select("plan").eq("user_id", user.id).maybeSingle();
       const { error } = await db.from("rider_details").upsert(
         {
           user_id: user.id,
           plan: body.plan,
+          phone,
           emergency_name: name,
-          emergency_phone: phone,
+          emergency_phone: emergencyPhone,
           address_differs: body.address_differs === true,
           updated_at: new Date().toISOString(),
         },
@@ -58,12 +75,13 @@ Deno.serve(async (req) => {
       );
       if (error) throw error;
       if (before && before.plan !== body.plan) {
-        // A different plan needs different checks, so the team must do the final check again.
-        const { error: offError } = await db
+        // A different plan needs different checks, so an approval is cleared. A rejection stays.
+        const { error: decisionError } = await db
           .from("rider_payments")
-          .update({ enabled: false, updated_at: new Date().toISOString() })
-          .eq("user_id", user.id);
-        if (offError) throw offError;
+          .update({ decision: null, updated_at: new Date().toISOString() })
+          .eq("user_id", user.id)
+          .eq("decision", "approved");
+        if (decisionError) throw decisionError;
       }
       return json({ ok: true });
     }

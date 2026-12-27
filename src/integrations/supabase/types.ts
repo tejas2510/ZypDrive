@@ -195,6 +195,7 @@ export type Database = {
           address_differs: boolean
           emergency_name: string
           emergency_phone: string
+          phone: string | null
           plan: string
           updated_at: string
           user_id: string
@@ -204,6 +205,7 @@ export type Database = {
           address_differs?: boolean
           emergency_name: string
           emergency_phone: string
+          phone?: string | null
           plan: string
           updated_at?: string
           user_id: string
@@ -212,6 +214,7 @@ export type Database = {
           address_differs?: boolean
           emergency_name?: string
           emergency_phone?: string
+          phone?: string | null
           plan?: string
           updated_at?: string
           user_id?: string
@@ -427,10 +430,27 @@ export type Database = {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: string
       }
+      my_progress: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          can_pay: boolean
+          coupon_code: string | null
+          decision: string | null
+          decision_reason: string | null
+          deposit: number | null
+          documents_status: string
+          first_month: number | null
+          kyc_status: string | null
+          later_months: number | null
+          monthly_price: number | null
+          payment_blocked: boolean
+          plan: string | null
+          work_email_status: string | null
+        }[]
+      }
       my_work_email: {
         Args: Record<PropertyKey, never>
         Returns: {
-          payment_enabled: boolean
           reverify_by: string
           status: string
           work_email: string
@@ -439,6 +459,10 @@ export type Database = {
       required_documents: {
         Args: { p_address_differs: boolean; p_plan: string }
         Returns: string[]
+      }
+      use_coupon: {
+        Args: { p_code: string }
+        Returns: string
       }
     }
     Enums: {

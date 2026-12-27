@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 type Plan = "corporate" | "gig";
-type Details = { plan: Plan; emergency_name: string; emergency_phone: string; address_differs: boolean };
+type Details = { plan: Plan; phone: string | null; emergency_name: string; emergency_phone: string; address_differs: boolean };
 type Doc = { type: string; status: string; reason: string | null };
 
 const NAMES: Record<string, { title: string; hint: string }> = {
@@ -35,7 +35,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
-export default function DocumentsCard({ userId, onPlan }: { userId: string; onPlan: (plan: Plan | null) => void }) {
+export default function DocumentsCard({ userId, onChange }: { userId: string; onChange: () => void }) {
   const [saved, setSaved] = useState<Details | null>();
   const [form, setForm] = useState<Partial<Details>>({});
   const [editing, setEditing] = useState(false);
@@ -46,7 +46,7 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
     const [details, documents] = await Promise.all([
       supabase
         .from("rider_details")
-        .select("plan, emergency_name, emergency_phone, address_differs")
+        .select("plan, phone, emergency_name, emergency_phone, address_differs")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.from("rider_documents").select("type, status, reason").eq("user_id", userId),
@@ -58,10 +58,9 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
     const row = details.data as Details | null;
     setSaved(row);
     setForm(row ?? {});
-    setEditing(!row);
+    setEditing(!row?.phone);
     setDocs(documents.data);
-    onPlan(row?.plan ?? null);
-  }, [userId, onPlan]);
+  }, [userId]);
 
   useEffect(() => {
     void refresh();
@@ -73,6 +72,7 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
     try {
       await call({ action: "save_details", ...form });
       await refresh();
+      onChange();
     } catch (err) {
       problem(err);
     }
@@ -93,6 +93,7 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
       await call({ action: "finish_upload", type, path });
       toast({ title: `${NAMES[type].title} uploaded` });
       await refresh();
+      onChange();
     } catch (err) {
       problem(err);
     }
@@ -130,6 +131,19 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
               </div>
             </RadioGroup>
           </fieldset>
+          <div className="space-y-2">
+            <Label htmlFor="own-phone">Your phone number</Label>
+            <Input
+              id="own-phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              minLength={10}
+              maxLength={20}
+              value={form.phone ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+            />
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="emergency-name">Emergency contact's name</Label>
@@ -147,6 +161,7 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
                 id="emergency-phone"
                 type="tel"
                 required
+                minLength={10}
                 maxLength={20}
                 value={form.emergency_phone ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, emergency_phone: e.target.value }))}
@@ -165,7 +180,7 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
             <Button type="submit" variant="hero" size="lg" disabled={!form.plan || !!busy}>
               {busy === "details" ? "Saving…" : "Save"}
             </Button>
-            {saved && (
+            {saved?.phone && (
               <Button type="button" variant="outline" size="lg" onClick={() => { setForm(saved); setEditing(false); }}>
                 Cancel
               </Button>
@@ -179,6 +194,10 @@ export default function DocumentsCard({ userId, onPlan }: { userId: string; onPl
               <div>
                 <dt className="text-sm text-muted-foreground">Plan</dt>
                 <dd className="font-medium">{saved.plan === "corporate" ? "Corporate" : "Gig Rider"}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted-foreground">Your phone number</dt>
+                <dd className="font-medium">{saved.phone}</dd>
               </div>
               <div>
                 <dt className="text-sm text-muted-foreground">Emergency contact</dt>

@@ -104,7 +104,7 @@ export default function Kyc() {
             </p>
           )}
           {status === "Approved" && (
-            <p className="text-sm rounded-md bg-success/10 p-3">You're verified. Nothing more to do here.</p>
+            <p className="text-sm rounded-md bg-success/10 p-3">You're verified. Next, add your details and documents on your profile.</p>
           )}
           {KYC_FAILED.includes(status) && (
             <div className="text-sm rounded-md bg-destructive/10 p-3">
@@ -132,7 +132,7 @@ export default function Kyc() {
               </Button>
             )}
             <Button variant="outline" size="lg" onClick={() => navigate("/profile")}>
-              {KYC_LOCKED.includes(status) ? "Go to my profile" : "Skip for now"}
+              {KYC_LOCKED.includes(status) ? "Continue to my profile" : "Skip for now"}
             </Button>
           </div>
         </Card>
