@@ -30,6 +30,9 @@ services:
 
   functions:
     mem_limit: 1g
+    environment:
+      # Links to uploaded documents are built from this, so it must be the address browsers use.
+      SUPABASE_URL: https://api.zypdrive.com
     # RESEND_API_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET. Never in git.
     env_file:
       - path: ./secrets.env

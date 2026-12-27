@@ -10,6 +10,8 @@ Runs in `/opt/zypdrive` on the Oracle server, next to ZypTrack. `https://api.zyp
 | `backup.sh` | Nightly backup to `/opt/zypdrive/backups`, kept 14 days |
 | `set-keys.sh` | Asks for the Resend and Didit keys and stores them on the server |
 
+Files in this folder are copied to the server by hand, so a push to GitHub cannot change how the server runs.
+
 Logs: `/opt/zypdrive/logs`. Secrets are only in `/opt/zypdrive/supabase/.env` and `secrets.env`, never in git.
 
 Database console: `sudo docker exec -it supabase-db psql -U postgres`

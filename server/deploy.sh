@@ -14,7 +14,7 @@ git -C app checkout -q --detach "$NEW"
 echo "$(date -Is) deploying ${NEW:0:7}"
 
 db() { docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
-db -c "CREATE SCHEMA IF NOT EXISTS deploy; CREATE TABLE IF NOT EXISTS deploy.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
+db -c "SET client_min_messages = warning; CREATE SCHEMA IF NOT EXISTS deploy; CREATE TABLE IF NOT EXISTS deploy.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
 for file in app/supabase/migrations/*.sql; do
   name=$(basename "$file")
   [ -n "$(db -c "SELECT 1 FROM deploy.migrations WHERE name = '$name'")" ] && continue
@@ -26,9 +26,7 @@ db -c "NOTIFY pgrst, 'reload schema'"
 
 # mcp only works on Lovable's backend. main is Supabase's own router.
 rsync -a --delete --exclude /main --exclude /mcp app/supabase/functions/ supabase/volumes/functions/
-cmp -s app/server/compose.override.yml supabase/compose.override.yml || cp app/server/compose.override.yml supabase/compose.override.yml
-cd supabase
-docker compose up -d --quiet-pull 2>&1 | grep -v Running || true
-docker compose restart functions >/dev/null 2>&1
-echo "$NEW" > ../.deployed
+# server/ is not applied here: a push to GitHub must not be able to change how this machine runs.
+docker restart supabase-edge-functions >/dev/null
+echo "$NEW" > .deployed
 echo "$(date -Is) done"
