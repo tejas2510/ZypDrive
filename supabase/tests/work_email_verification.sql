@@ -134,6 +134,8 @@ BEGIN
   ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = b), 'corporate rider needs a valid work email';
 
   -- payments: b is a gig rider again, so 7,500 + 3,000 is due
+  DELETE FROM public.payment_settings;
+  INSERT INTO public.payment_settings (gst_on) VALUES (false);
   UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
   ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'nothing paid yet';
   INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (b, 10000, 'first', 'upi', 'ref1', current_date, 't');
@@ -156,9 +158,8 @@ BEGIN
   -- pay by QR: b is a gig rider who owes 10,500 and has been refunded in full
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'signed out';
   PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
-  DELETE FROM public.payment_settings;
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'nothing to show until the team fills it in';
-  INSERT INTO public.payment_settings (upi_id) VALUES ('test@bank');
+  UPDATE public.payment_settings SET upi_id = 'test@bank';
   ASSERT (SELECT upi_id FROM public.payment_details()) = 'test@bank', 'shown to a rider who can pay';
   ASSERT public.claim_payment(b, 'upi', '1234') = 'invalid' AND public.claim_payment(b, 'upi', 'abcdefghij') = 'invalid'
     AND public.claim_payment(b, 'cash', '612345678901') = 'invalid', 'not a payment ID';
@@ -179,6 +180,27 @@ BEGIN
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'hidden once paid';
   ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'confirmed'), b, 10500, 't') = 'gone', 'cannot confirm twice';
   PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+
+  -- GST: b paid 10,500 while it was off, and stays paid when it goes on
+  UPDATE public.payment_settings SET gst_on = true;
+  ASSERT (SELECT first_paid AND first_due = 10500 FROM public.riders WHERE user_id = b), 'turning GST on does not undo a payment';
+  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = b;
+  ASSERT (SELECT first_due = 6000 + 1080 + 2000 AND first_paid FROM public.riders WHERE user_id = b), 'the other plan is worked out afresh';
+  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
+  UPDATE public.payments SET removed_at = now() WHERE user_id = b;
+  ASSERT (SELECT (first_gst, later_gst, first_due, first_paid) = (1350, 1350, 11850, false) FROM public.riders WHERE user_id = b), 'GST on rent, not on the deposit';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 11849, 'first', 'cash', current_date, 't');
+  ASSERT (SELECT NOT first_paid FROM public.riders WHERE user_id = b), 'one rupee short';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, 't');
+  ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'paid with GST';
+  UPDATE public.payment_settings SET gst_on = false;
+  ASSERT (SELECT first_paid AND first_gst = 0 FROM public.riders WHERE user_id = b), 'still paid when it goes off';
+  INSERT INTO public.coupons (code, rupees_off, every_month) VALUES ('GST500', 500, false);
+  INSERT INTO public.rider_payments (user_id, coupon_code) VALUES (b, 'GST500') ON CONFLICT (user_id) DO UPDATE SET coupon_code = 'GST500';
+  UPDATE public.payment_settings SET gst_on = true;
+  ASSERT (SELECT (first_gst, later_gst) = (1260, 1350) FROM public.riders WHERE user_id = b), 'GST after the discount';
+  DELETE FROM public.payment_settings;
+  ASSERT public.gst_rate() = 18, 'on by default';
 
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';

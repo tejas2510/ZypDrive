@@ -15,6 +15,18 @@ const COUPON_PROBLEM: Record<string, string> = {
   wrong_plan: "That code is for a different plan. Choose your plan first, then add the code.",
 };
 
+function Row({ label, note, amount }: { label: string; note?: string; amount: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <dt>
+        {label}
+        {note && <span className="block text-sm text-muted-foreground">{note}</span>}
+      </dt>
+      <dd className="whitespace-nowrap tabular-nums">{amount}</dd>
+    </div>
+  );
+}
+
 /** What the rider pays, how to pay it, and where they add a promo code. */
 export default function PayCard({ progress: p, onChange }: { progress: Progress; onChange: () => void }) {
   const [code, setCode] = useState("");
@@ -22,7 +34,8 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
   const [problem, setProblem] = useState<string | null>(null);
   // undefined while loading, null when the team has not filled them in.
   const [details, setDetails] = useState<PayDetails | null>();
-  const due = (p.first_month ?? 0) + (p.deposit ?? 0) - p.paid_total;
+  const due = (p.first_due ?? 0) - p.paid_total;
+  const discount = (p.monthly_price ?? 0) - (p.first_month ?? 0);
 
   useEffect(() => {
     supabase.rpc("payment_details").then(({ data, error: failed }) => {
@@ -49,16 +62,23 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
   return (
     <Card className="mt-6 p-5 md:p-6 space-y-5">
       <h2 className="font-heading text-xl">Payment</h2>
-      {p.monthly_price !== null && p.first_month !== null && p.later_months !== null && (
-        <div className="space-y-1">
-          <div className="text-3xl font-semibold">{rupees(due)}</div>
-          <p className="text-sm text-muted-foreground">
-            First month{" "}
-            {p.first_month < p.monthly_price && <><s>{rupees(p.monthly_price)}</s>{" "}</>}
-            {rupees(p.first_month)} + deposit {rupees(p.deposit)}, which you get back when you return the scooter undamaged
-            {p.paid_total > 0 && `, less ${rupees(p.paid_total)} already paid`}.
+      {p.first_due !== null && (
+        <div className="space-y-3">
+          <dl className="space-y-2">
+            <Row label="First month's rent" amount={rupees(p.monthly_price)} />
+            {discount > 0 && <Row label={`Promo code ${p.coupon_code}`} amount={`− ${rupees(discount)}`} />}
+            {(p.first_gst ?? 0) > 0 && <Row label={`GST (${p.gst_rate}%) on rent`} amount={rupees(p.first_gst)} />}
+            <Row label="Deposit" note="You get this back when you return the scooter undamaged." amount={rupees(p.deposit)} />
+            {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
+            <div className="flex items-baseline justify-between gap-4 border-t pt-3">
+              <dt className="text-lg font-semibold">Pay now</dt>
+              <dd className="text-2xl font-semibold tabular-nums">{rupees(due)}</dd>
+            </div>
+          </dl>
+          <p className="rounded-md bg-muted p-3 text-sm">
+            From the second month: <span className="font-semibold">{rupees((p.later_months ?? 0) + (p.later_gst ?? 0))}</span> a month
+            {(p.later_gst ?? 0) > 0 && ` (${rupees(p.later_months)} + ${rupees(p.later_gst)} GST)`}.
           </p>
-          <p className="text-sm text-muted-foreground">After that, {rupees(p.later_months)} a month.</p>
         </div>
       )}
       <details open={!!p.coupon_code || undefined}>

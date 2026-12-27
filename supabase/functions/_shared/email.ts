@@ -163,8 +163,8 @@ export function documentRejectedEmail(type: string, reason: string): string {
 /** The team's decision after checking a rider. */
 export const DECISION_EMAILS: Record<string, { subject: string; intro: string }> = {
   approved: {
-    subject: "You're approved for your Zypdrive scooter",
-    intro: "Our team has finished checking your details and your subscription has started. We will contact you to arrange your scooter handover.",
+    subject: "Congratulations! Your Zypdrive scooter is on its way",
+    intro: "Congratulations! You have finished every step and we have approved you. We will contact you soon to arrange your scooter delivery.",
   },
   rejected: {
     subject: "We could not approve your Zypdrive application",
@@ -172,14 +172,15 @@ export const DECISION_EMAILS: Record<string, { subject: string; intro: string }>
   },
 };
 
-export function decisionEmail(value: string, reason: string | null): string {
+export function decisionEmail(value: string, reason: string | null, items: [string, string][] = []): string {
   const { subject, intro } = DECISION_EMAILS[value];
   return layout(
     intro,
     subject,
     paragraph(intro) +
       (reason ? paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) : "") +
-      button(`${SITE}/profile`, "Open my profile"),
+      (items.length ? facts(items) : "") +
+      button(`${SITE}/profile`, "Open my account"),
     "You got this because you applied for a scooter on zypdrive.com. Questions? Just reply to this email.",
   );
 }

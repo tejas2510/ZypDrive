@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import GstNote from "@/components/GstNote";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,7 @@ const PlanCard = ({ plan }: { plan: typeof PLANS[PlanId] }) => {
 
         <div className="mt-5 flex items-end gap-2">
           <span className="text-3xl md:text-4xl font-heading">₹{plan.price.toLocaleString()}</span>
-          <span className="text-muted-foreground mb-1 text-sm">/ month</span>
+          <span className="text-muted-foreground mb-1 text-sm">/ month<GstNote /></span>
         </div>
         <div className="text-xs text-muted-foreground mt-1.5">
           + ₹{plan.deposit.toLocaleString()} refundable deposit
@@ -236,7 +237,7 @@ const Pricing = () => {
             <div className="mt-5 grid grid-cols-2 gap-4">
               <Card className="p-3 md:p-4 bg-primary/5 border-primary/20">
                 <div className="text-muted-foreground text-xs">Zypdrive — {plan.name} (month)</div>
-                <div className="text-xl md:text-2xl font-heading text-primary">₹{plan.price.toLocaleString()}</div>
+                <div className="text-xl md:text-2xl font-heading text-primary">₹{plan.price.toLocaleString()}<span className="text-sm font-normal"><GstNote /></span></div>
               </Card>
               <Card className="p-3 md:p-4 bg-background">
                 <div className="text-muted-foreground text-xs">Petrol + maintenance + EMI (month)</div>

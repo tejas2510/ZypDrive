@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
-        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc").maybeSingle(),
+        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on").maybeSingle(),
       ]);
       for (const { error } of results) if (error) throw error;
       const [riders, companies, messages, logLines, coupons, payment_settings] = results.map((r) => r.data);
@@ -174,6 +174,14 @@ Deno.serve(async (req) => {
       if (error?.code === "23505") return json({ error: `${code} already exists. Please choose another code.` }, 400);
       if (error) throw error;
       return json({ ok: true, code });
+    }
+
+    if (action === "set_gst") {
+      if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
+      await log(action, undefined, value ? "on" : "off");
+      const { error } = await db.from("payment_settings").upsert({ only_row: true, gst_on: value }, { onConflict: "only_row" });
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     if (action === "save_payment_settings") {
@@ -350,6 +358,18 @@ Deno.serve(async (req) => {
         if (error) throw error;
         if (result === "gone") return json({ error: "This payment was already handled. Please refresh." }, 409);
         if (result === "used") return json({ error: "That payment ID is already recorded, here or for another rider." }, 400);
+        const { data: paid, error: paidError } = await db
+          .from("payments")
+          .select("amount, is_refund, purpose, method, reference, paid_on")
+          .eq("user_id", rider.id)
+          .is("removed_at", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .single();
+        if (paidError) throw paidError;
+        // Already saved, so a failed email must not fail the request.
+        const mail = receipt(paid);
+        await sendEmail(rider.email!, mail.subject, mail.text, mail.html).catch((e) => console.error("receipt email failed", e));
         return json({ ok: true });
       }
       case "reject_claim": {
@@ -468,11 +488,22 @@ Deno.serve(async (req) => {
         await saveRider({ decision: value, decision_reason: note, started_on });
         // Already saved, so a failed email must not fail the request.
         const { subject, intro } = DECISION_EMAILS[value];
+        const items: [string, string][] = [];
+        if (value === "approved") {
+          const { data: rows, error: rowError } = await db.rpc("admin_riders").eq("user_id", rider.id);
+          if (rowError) throw rowError;
+          const r = rows[0];
+          if (r.plan) items.push(["Plan", r.plan === "gig" ? "Gig Rider" : "Corporate"]);
+          items.push(["Payment received", `₹${r.paid_total.toLocaleString("en-IN")}`]);
+          items.push(["Subscription starts", started_on!.split("-").reverse().join("-")]);
+          if (r.later_months !== null) items.push(["From the second month", `₹${(r.later_months + r.later_gst).toLocaleString("en-IN")} a month`]);
+        }
+        const lines = items.map(([k, v]) => `${k}: ${v}`).join("\n");
         const emailed = await sendEmail(
           rider.email!,
           subject,
-          `${intro}${note ? `\n\nReason: ${note}` : ""}\n\n${SITE}/profile`,
-          decisionEmail(value, note),
+          `${intro}${note ? `\n\nReason: ${note}` : ""}${lines ? `\n\n${lines}` : ""}\n\n${SITE}/profile`,
+          decisionEmail(value, note, items),
         ).then(() => true, (e) => {
           console.error("decision email failed", e);
           return false;

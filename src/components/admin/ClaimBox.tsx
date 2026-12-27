@@ -62,7 +62,7 @@ export default function ClaimBox({ userId, claim, onDone }: { userId: string; cl
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void act({ action: "confirm_claim", amount: Number(amount) }, "Payment confirmed");
+            void act({ action: "confirm_claim", amount: Number(amount) }, "Payment confirmed, and the rider was emailed a receipt");
           }}
         >
           <div className="space-y-2">

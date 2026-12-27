@@ -32,6 +32,8 @@ const Footer = () => {
     { label: "Safety Guidelines", to: "/safety" },
     { label: "Battery care", to: "/battery-care" },
     { label: "Terms & Conditions", to: "/terms" },
+    { label: "Privacy Policy", to: "/privacy" },
+    { label: "Refunds & Cancellation", to: "/refunds" },
   ];
 
   return (

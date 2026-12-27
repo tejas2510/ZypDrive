@@ -1,7 +1,5 @@
-import Navbar from "@/components/landing/Navbar";
-import Footer from "@/components/landing/Footer";
-import { Card } from "@/components/ui/card";
-import { ScrollText } from "lucide-react";
+import { Link } from "react-router-dom";
+import LegalPage from "@/components/LegalPage";
 
 const sections = [
   {
@@ -55,6 +53,10 @@ const sections = [
           <span className="font-medium text-foreground">₹7,500</span> on the Gig Rider plan. Rentals are payable in
           advance and may be revised in line with operational costs. If the agreement is cancelled,
           the advance rental for the unused portion is non-refundable, except during the 7-day free trial.
+        </li>
+        <li>
+          GST at 18% is added to the rental where it applies, and never to the deposit. You see the full amount
+          before you pay.
         </li>
         <li>
           You can pay once your online ID check has passed and your documents are uploaded. We check your
@@ -148,7 +150,8 @@ const sections = [
       <p>
         Zypdrive is committed to safeguarding your personal information. We maintain strict data
         privacy and security measures, and your data is used only for verification, billing, and
-        support purposes.
+        support purposes. Read our{" "}
+        <Link className="text-primary hover:underline" to="/privacy">privacy policy</Link>.
       </p>
     ),
   },
@@ -197,7 +200,8 @@ const sections = [
       <p>
         After the 7-day free trial, all cancellations require a{" "}
         <span className="font-medium text-foreground">15 days notice period</span>. The deposit is refunded when the
-        vehicle is returned, subject to the condition of the vehicle.
+        vehicle is returned, subject to the condition of the vehicle. See{" "}
+        <Link className="text-primary hover:underline" to="/refunds">refunds and cancellation</Link>.
       </p>
     ),
   },
@@ -240,54 +244,15 @@ const sections = [
   },
 ];
 
-const Terms = () => {
-  return (
-    <main>
-      <Navbar />
-
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-primary/10 via-secondary/30 to-background border-b">
-        <div className="container mx-auto px-4 py-12 md:py-16 text-center">
-          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-xs md:text-sm">
-            <ScrollText className="w-3.5 h-3.5 text-primary" /> Legal
-          </span>
-          <h1 className="mt-4 font-heading text-3xl md:text-5xl">
-            Terms &amp; <span className="text-gradient">Conditions</span>
-          </h1>
-          <p className="mt-3 text-sm md:text-base text-muted-foreground max-w-2xl mx-auto">
-            Please read these terms carefully before subscribing to a Zypdrive scooter rental.
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Last updated: December 2026
-          </p>
-        </div>
-      </section>
-
-      {/* Content */}
-      <section className="py-10 md:py-14">
-        <div className="container mx-auto px-4 max-w-3xl">
-          <Card className="p-6 md:p-10 space-y-8 text-sm md:text-base text-muted-foreground leading-relaxed">
-            {sections.map((s) => (
-              <div key={s.title}>
-                <h2 className="font-heading text-lg md:text-xl text-foreground mb-3">
-                  {s.title}
-                </h2>
-                <div className="space-y-2">{s.body}</div>
-              </div>
-            ))}
-
-            <div className="pt-6 border-t text-xs text-muted-foreground">
-              By subscribing to Zypdrive, you confirm that you have read, understood, and agreed to
-              the terms above. Zypdrive reserves the right to update these terms at any time;
-              continued use of our service constitutes acceptance of the revised terms.
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
-  );
-};
+const Terms = () => (
+  <LegalPage
+    title={<>Terms &amp; <span className="text-gradient">Conditions</span></>}
+    intro="Please read these terms carefully before subscribing to a Zypdrive scooter rental."
+    sections={sections}
+  >
+    By subscribing to Zypdrive, you confirm that you have read, understood, and agreed to the terms above. Zypdrive reserves the
+    right to update these terms at any time; continued use of our service constitutes acceptance of the revised terms.
+  </LegalPage>
+);
 
 export default Terms;

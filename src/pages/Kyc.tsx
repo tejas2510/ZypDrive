@@ -122,7 +122,7 @@ export default function Kyc() {
           <p className="text-xs text-muted-foreground">
             By continuing you agree that our verification partner may process your ID document and
             selfie to confirm your identity, as described in our{" "}
-            <Link to="/terms" className="text-primary hover:underline">terms</Link>.
+            <Link to="/privacy" className="text-primary hover:underline">privacy policy</Link>.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3">

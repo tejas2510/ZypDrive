@@ -1,8 +1,8 @@
 import heroWorkingWoman from "@/assets/hero-woman-scooter.webp";
-import heroHomemaker from "@/assets/hero-persona-homemaker.jpg";
-import heroHelper from "@/assets/hero-persona-helper.jpg";
-import heroNurse from "@/assets/hero-persona-nurse.jpg";
-import heroEntrepreneur from "@/assets/hero-persona-entrepreneur.jpg";
+import heroHomemaker from "@/assets/hero-persona-homemaker.webp";
+import heroHelper from "@/assets/hero-persona-helper.webp";
+import heroNurse from "@/assets/hero-persona-nurse.webp";
+import heroEntrepreneur from "@/assets/hero-persona-entrepreneur.webp";
 
 export type HeroPersona = {
   src: string;

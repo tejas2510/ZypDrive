@@ -56,6 +56,9 @@ type Rider = {
   decision_reason: string | null;
   handover_note: string | null;
   first_month: number | null;
+  first_gst: number | null;
+  later_gst: number | null;
+  first_due: number | null;
   later_months: number | null;
   deposit: number | null;
   coupon_code: string | null;
@@ -105,8 +108,11 @@ const DOCUMENT_NAMES: Record<string, string> = {
   address_proof: "Current address proof",
 };
 
-const price = (r: Rider) =>
-  r.first_month === r.later_months ? `${rupees(r.first_month)} a month` : `${rupees(r.first_month)} first month, then ${rupees(r.later_months)}`;
+const price = (r: Rider) => {
+  const first = (r.first_month ?? 0) + (r.first_gst ?? 0);
+  const later = (r.later_months ?? 0) + (r.later_gst ?? 0);
+  return (first === later ? `${rupees(first)} a month` : `${rupees(first)} first month, then ${rupees(later)}`) + (r.later_gst ? " with GST" : "");
+};
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -675,7 +681,7 @@ export default function Admin() {
               <Payments
                 key={`payments-${rider.user_id}`}
                 userId={rider.user_id}
-                due={rider.first_month === null ? null : rider.first_month + (rider.deposit ?? 0)}
+                due={rider.first_due}
                 paid={rider.paid_total}
                 firstPaid={rider.first_paid}
                 onChange={load}

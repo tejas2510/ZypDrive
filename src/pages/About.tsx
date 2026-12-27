@@ -34,7 +34,7 @@ const principles = [
   {
     icon: ShieldCheck,
     title: "No down payment, no EMI stress",
-    desc: "No bank loans, no finance chasing you. Starting at ₹6,000/month plus a refundable deposit from ₹2,000 (subject to the condition of the vehicle).",
+    desc: "No bank loans, no finance chasing you. Starting at ₹6,000/month (GST extra where it applies) plus a refundable deposit from ₹2,000 (subject to the condition of the vehicle).",
   },
   {
     icon: Home,

@@ -1,3 +1,4 @@
+import GstNote from "@/components/GstNote";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 const FAQ = () => {
@@ -17,8 +18,8 @@ const FAQ = () => {
             <AccordionContent>
               We offer two plans, both with <span className="font-medium">unlimited km</span>:
               <ul className="list-disc pl-5 mt-2 space-y-1">
-                <li><span className="font-medium">Corporate</span> — ₹6,000/month · ₹2,000 refundable deposit. For corporate employees with a valid company ID. Free routine service for the first year (50% discount on actual bills from the 2nd year).</li>
-                <li><span className="font-medium">Gig Rider</span> — ₹7,500/month · ₹3,000 refundable deposit. Perfect for delivery and gig workers, with <span className="font-medium">all maintenance free</span>.</li>
+                <li><span className="font-medium">Corporate</span> — ₹6,000/month<GstNote /> · ₹2,000 refundable deposit. For corporate employees with a valid company ID. Free routine service for the first year (50% discount on actual bills from the 2nd year).</li>
+                <li><span className="font-medium">Gig Rider</span> — ₹7,500/month<GstNote /> · ₹3,000 refundable deposit. Perfect for delivery and gig workers, with <span className="font-medium">all maintenance free</span>.</li>
               </ul>
               Deposits are refunded on return, subject to the condition of the vehicle.
             </AccordionContent>

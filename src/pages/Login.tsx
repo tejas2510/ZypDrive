@@ -252,6 +252,12 @@ export default function Login() {
                     ? "Confirm"
                     : "Send reset link"}
           </Button>
+          {mode === "signup" && (
+            <p className="text-center text-xs text-muted-foreground">
+              By creating an account you agree to our <Link to="/terms" className="text-primary hover:underline">terms</Link> and{" "}
+              <Link to="/privacy" className="text-primary hover:underline">privacy policy</Link>.
+            </p>
+          )}
         </form>
 
         <div className="text-center text-sm text-muted-foreground space-y-2">

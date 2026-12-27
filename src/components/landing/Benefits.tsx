@@ -9,7 +9,7 @@ const items = [
   },
   {
     title: "No downpayment",
-    desc: "Starting at ₹6,000/month + a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Cancel with 15 days' notice.",
+    desc: "Starting at ₹6,000/month (GST extra where it applies) + a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Cancel with 15 days' notice.",
     Icon: Wallet,
   },
   {

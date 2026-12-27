@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { getWeeklyHeroPersona } from "@/lib/heroRotation";
 import { CheckCircle, BatteryCharging, Home, Wrench } from "lucide-react";
 import { useRef } from "react";
+import GstNote from "@/components/GstNote";
 
 const Hero = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ const Hero = () => {
               <h1 className="mt-4 font-heading text-4xl md:text-5xl leading-tight">
                 Electric scooters for working women starting from
                 <span className="block text-gradient">₹6,000 per month</span>
+                <span className="block text-base font-normal text-muted-foreground"><GstNote /></span>
               </h1>
               <p className="mt-4 text-muted-foreground max-w-prose">
                 Commute with confidence and predictable costs. No downpayment — just a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Unlimited km, charge at home, and free routine service for your first year.

@@ -1,4 +1,4 @@
-import scooterImg from "@/assets/scooter-zypdrive.png";
+import scooterImg from "@/assets/scooter-zypdrive.webp";
 import { Card } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { BatteryCharging } from "lucide-react";

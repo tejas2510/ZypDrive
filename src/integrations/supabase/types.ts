@@ -430,6 +430,7 @@ export type Database = {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: string
       }
+      gst_rate: { Args: Record<PropertyKey, never>; Returns: number }
       my_payments: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -452,9 +453,13 @@ export type Database = {
           decision_reason: string | null
           deposit: number | null
           documents_status: string
+          first_due: number | null
+          first_gst: number | null
           first_month: number | null
           first_paid: boolean
+          gst_rate: number
           kyc_status: string | null
+          later_gst: number | null
           later_months: number | null
           monthly_price: number | null
           paid_total: number

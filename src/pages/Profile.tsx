@@ -62,6 +62,8 @@ export default function Profile() {
   const step = progress && currentStep(progress);
   const position = progress && stepPosition(progress);
   const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
+  // The delivery message goes away a week after the start date, by when the scooter has been handed over.
+  const delivering = !progress?.started_on || Date.now() - Date.parse(progress.started_on) < 7 * 86_400_000;
   const emailExpired = step === "done" && progress?.work_email_status === "expired";
 
   return (
@@ -108,7 +110,13 @@ export default function Profile() {
           </Notice>
         )}
         {step === "done" && !emailExpired && (
-          <Notice title={progress?.started_on ? `Your subscription ${progress.started_on > today() ? "starts" : "started"} on ${day(progress.started_on)}` : "You're approved"}>
+          <Notice title={delivering ? "Congratulations! You're all set" : "You're all set"}>
+            {delivering && <p>We will contact you soon to arrange your scooter delivery.</p>}
+            {progress?.started_on && (
+              <p className="text-muted-foreground">
+                Your subscription {progress.started_on > today() ? "starts" : "started"} on {day(progress.started_on)}.
+              </p>
+            )}
             <p className="text-muted-foreground">
               Need help with your scooter? Call{" "}
               <a className="text-primary hover:underline" href="tel:+919108721342">+91 91087 21342</a>.
