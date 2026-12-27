@@ -7,6 +7,7 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KycStatusPill, KYC_LOCKED, KYC_FAILED } from "@/components/KycStatusPill";
+import WorkEmailCard from "@/components/WorkEmailCard";
 import { KYC_LABEL } from "./Kyc";
 
 export default function Profile() {
@@ -86,6 +87,7 @@ export default function Profile() {
             </Button>
           </div>
         </Card>
+        {user && <WorkEmailCard />}
       </main>
       <Footer />
     </div>

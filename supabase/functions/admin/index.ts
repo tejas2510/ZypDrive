@@ -1,0 +1,147 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const RESET_URL = "https://www.zypdrive.com/reset-password";
+const KYC_STATUSES = ["Not Started", "In Review", "Approved", "Declined"];
+const COMPANY_STATUSES = ["pending", "approved", "blocked"];
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Only call this on a token that auth.getUser() has already accepted.
+function assuranceLevel(token: string): string | undefined {
+  const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(payload)).aal;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const me = userData?.user;
+    if (userError || !me) return json({ error: "unauthorized" }, 401);
+
+    const db = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const isAdmin = async (id: string) => {
+      const { data, error } = await db.from("admins").select("user_id").eq("user_id", id).maybeSingle();
+      if (error) throw error;
+      return !!data;
+    };
+    if (!(await isAdmin(me.id))) return json({ error: "forbidden" }, 403);
+    if (assuranceLevel(authHeader.replace(/^Bearer /i, "")) !== "aal2") return json({ error: "mfa_required" }, 403);
+
+    // Logged before the change is made, so nothing can happen without a line in the log.
+    const log = async (action: string, target?: string, value?: unknown) => {
+      const { error } = await db.from("admin_log").insert({
+        admin_email: me.email,
+        action,
+        target,
+        value: value === undefined ? null : String(value),
+      });
+      if (error) throw error;
+    };
+
+    const { action, user_id, domain, value } = await req.json().catch(() => ({}));
+
+    if (action === "overview") {
+      // shortcut: newest 1,000 riders and 200 messages and log lines, add paging when there are more
+      const results = await Promise.all([
+        db.rpc("admin_riders"),
+        db.from("company_domains").select("domain, status, created_at").order("created_at", { ascending: false }),
+        db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
+        db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
+      ]);
+      for (const { error } of results) if (error) throw error;
+      const [riders, companies, messages, logLines] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines });
+    }
+
+    if (action === "set_company") {
+      if (typeof domain !== "string" || !COMPANY_STATUSES.includes(value)) return json({ error: "bad_request" }, 400);
+      await log(action, domain, value);
+      const { error } = await db.from("company_domains").update({ status: value }).eq("domain", domain);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    // Everything below acts on one rider.
+    const { data: target } = await db.auth.admin.getUserById(String(user_id));
+    const rider = target?.user;
+    if (!rider) return json({ error: "Rider not found." }, 404);
+
+    switch (action) {
+      case "view_kyc": {
+        await log(action, rider.email);
+        const { data, error } = await db.from("kyc_verifications").select("*").eq("user_id", rider.id).maybeSingle();
+        if (error) throw error;
+        return json({ kyc: data });
+      }
+      case "set_payment": {
+        if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        const { error } = await db
+          .from("rider_payments")
+          .upsert({ user_id: rider.id, enabled: value, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      case "set_kyc": {
+        if (!KYC_STATUSES.includes(value)) return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        const { error } = await db
+          .from("kyc_verifications")
+          .upsert({ user_id: rider.id, status: value, reason: null }, { onConflict: "user_id" });
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      case "reset_password": {
+        await log(action, rider.email);
+        const { error } = await db.auth.resetPasswordForEmail(rider.email!, { redirectTo: RESET_URL });
+        if (error) return json({ error: error.message }, 400);
+        return json({ ok: true });
+      }
+      case "set_email":
+      case "set_blocked": {
+        if (await isAdmin(rider.id)) return json({ error: "Admin accounts can only be changed in Supabase." }, 400);
+        if (action === "set_email" ? typeof value !== "string" || !value.includes("@") : typeof value !== "boolean") {
+          return json({ error: "bad_request" }, 400);
+        }
+        await log(action, rider.email, value);
+        const { error } = await db.auth.admin.updateUserById(
+          rider.id,
+          action === "set_email"
+            ? { email: value.trim(), email_confirm: true }
+            : { ban_duration: value ? "876000h" : "none" },
+        );
+        if (error) return json({ error: error.message }, 400);
+        return json({ ok: true });
+      }
+      default:
+        return json({ error: "bad_request" }, 400);
+    }
+  } catch (e) {
+    console.error("admin error", e);
+    return json({ error: "unexpected_error" }, 500);
+  }
+});

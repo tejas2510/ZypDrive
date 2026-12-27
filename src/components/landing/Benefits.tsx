@@ -9,12 +9,12 @@ const items = [
   },
   {
     title: "No downpayment",
-    desc: "Starting at ₹1,999/month + a one-time ₹2,000 onboarding fee (paid once, never on renewal · non-refundable). Cancel with 15 days' notice.",
+    desc: "Starting at ₹6,000/month + a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Cancel with 15 days' notice.",
     Icon: Wallet,
   },
   {
     title: "Charge at home",
-    desc: "From 750 km/month free on the Green plan (30 km/day). Plug into a regular socket and go.",
+    desc: "Unlimited km on every plan. Plug into a regular socket and go.",
     Icon: BatteryCharging,
   },
 ];

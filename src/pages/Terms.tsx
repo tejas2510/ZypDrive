@@ -29,11 +29,8 @@ const sections = [
           <li>Driving licence</li>
           <li>Permanent residential address proof</li>
           <li>Current residential address proof</li>
-          <li>Your latest salary slip</li>
-          <li>
-            A letter from your company HR confirming your position and recommending the subscription
-          </li>
-
+          <li>Work email, confirmed on your profile page every 6 months (Corporate plan)</li>
+          <li>Valid company ID (Corporate plan)</li>
           <li>Your own helmet (BYOH — bring your own helmet)</li>
           <li>
             Follow our Facebook, Instagram, X and LinkedIn pages for regular updates
@@ -44,33 +41,29 @@ const sections = [
   },
 
   {
-    title: "3. Onboarding fee and monthly rentals",
+    title: "3. Refundable deposit and monthly rentals",
     body: (
       <ul className="list-disc pl-5 space-y-1">
         <li>
-          A <span className="font-medium text-foreground">one-time</span> onboarding fee as per our latest
-          plans — <span className="font-medium text-foreground">₹2,000 (Green) / ₹3,000 (Plus) / ₹2,000 (Gig Rider, plus a ₹3,000 refundable deposit)</span> — is payable at the time of joining.
-          This onboarding fee is{" "}
-          <span className="font-medium text-foreground">strictly non-refundable</span> and is{" "}
-          <span className="font-medium text-foreground">not charged again on renewal</span>.
+          A refundable deposit —{" "}
+          <span className="font-medium text-foreground">₹2,000 (Corporate) / ₹3,000 (Gig Rider)</span> — is payable at the time of joining.
+          It is refunded when the vehicle is returned,{" "}
+          <span className="font-medium text-foreground">subject to the condition of the vehicle</span>.
         </li>
         <li>
-          Monthly rentals start at <span className="font-medium text-foreground">₹1,999</span> on the
-          Green plan and <span className="font-medium text-foreground">₹2,599</span> on the Plus plan.
-          The Gig Rider plan is billed weekly at{" "}
-          <span className="font-medium text-foreground">₹1,250/week</span>. Rentals are payable in
+          The monthly rental is <span className="font-medium text-foreground">₹6,000</span> on the
+          Corporate plan, for corporate employees with a valid company ID, and{" "}
+          <span className="font-medium text-foreground">₹7,500</span> on the Gig Rider plan. Rentals are payable in
           advance and may be revised in line with operational costs. If the agreement is cancelled,
           the advance rental for the unused portion is non-refundable.
         </li>
         <li>
-          Included kilometres: <span className="font-medium text-foreground">Green — 750 km/month</span> (extra
-          at ₹4/km), <span className="font-medium text-foreground">Plus — 1,000 km/month</span> (extra at
-          ₹5/km), <span className="font-medium text-foreground">Gig Rider — 2,000 km/month</span> (extra
-          at ₹6/km). Unused km do not carry forward to the next month on any plan.
+          Both plans include <span className="font-medium text-foreground">unlimited kilometres</span>. There
+          is no extra charge per km.
         </li>
         <li>
           Routine service is <span className="font-medium text-foreground">free for the first 12
-          months</span> on the Green and Plus plans. From the 2nd year, a 50% discount applies on
+          months</span> on the Corporate plan. From the 2nd year, a 50% discount applies on
           actual service charges. On the{" "}
           <span className="font-medium text-foreground">Gig Rider</span> plan, all maintenance and
           routine service are free.
@@ -87,8 +80,8 @@ const sections = [
         <span className="font-medium text-foreground">12 months (1 year)</span> from the start date.
         A new agreement may be made with the same or revised terms after verification of customer
         credentials and feedback from our support team. Renewals continue at the same rental or as
-        decided by the management — <span className="font-medium text-foreground">the onboarding fee
-        is not charged again on renewal</span>.
+        decided by the management — <span className="font-medium text-foreground">there is no
+        renewal fee</span>.
       </p>
     ),
   },
@@ -154,8 +147,8 @@ const sections = [
     title: "9. Insurance Coverage",
     body: (
       <p>
-        All Zypdrive vehicles are <span className="font-medium text-foreground">RTO registered</span>.
-        Third-party insurance is covered for the period of your rental agreement. Any self-damage or
+        On <span className="font-medium text-foreground">RTO-registered models</span>, comprehensive
+        insurance is covered for the first year and third-party insurance for the next 4 years. Any self-damage or
         vehicle damage arising from an accident will be recovered from the customer. In case of an
         accident or emergency, please reach out to customer support immediately.
       </p>
@@ -194,8 +187,8 @@ const sections = [
     body: (
       <p>
         All cancellations require a <span className="font-medium text-foreground">15 days notice
-        period</span>. Any remaining kilometres will be forfeited. The onboarding fee remains
-        non-refundable, and unused km neither carry forward nor are refundable.
+        period</span>. The deposit is refunded when the
+        vehicle is returned, subject to the condition of the vehicle.
       </p>
     ),
   },
@@ -256,7 +249,7 @@ const Terms = () => {
             Please read these terms carefully before subscribing to a Zypdrive scooter rental.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Last updated: May 2026
+            Last updated: December 2026
           </p>
         </div>
       </section>

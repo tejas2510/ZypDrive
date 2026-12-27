@@ -97,7 +97,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      my_work_email: {
+        Args: never
+        Returns: {
+          payment_enabled: boolean
+          reverify_by: string
+          status: string
+          work_email: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

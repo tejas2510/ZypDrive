@@ -30,7 +30,7 @@ const stages: Stage[] = [
     title: "Say hello",
     desc: "Reach out on WhatsApp, call us, or fill the contact form on the home page. We reply within 24 hours.",
     points: [
-      "Tell us where you live and work (Udupi / Manipal and around)",
+      "Tell us where you live and work (Udupi, Manipal, Bengaluru and around)",
       "Share your daily riding distance, both ways",
       "Ask us anything — no commitment at this stage",
     ],
@@ -39,12 +39,12 @@ const stages: Stage[] = [
     icon: ClipboardList,
     tag: "Step 2",
     title: "Pick the plan that fits",
-    desc: "We walk you through Green, Plus and Gig Rider and help you pick based on your real daily kilometres.",
+    desc: "We walk you through Corporate and Gig Rider and help you pick the right one.",
     points: [
-      "Green — 30 km/day (750 km a month), extra km at ₹4",
-      "Plus — 40 km/day (1,000 km a month), extra km at ₹5",
-      "Gig Rider — weekly plan, 80 km/day, extra km at ₹6",
-      "One-time onboarding fee: ₹2,000 (Green), ₹3,000 (Plus), ₹2,000 (Gig Rider) — non-refundable",
+      "Corporate — ₹6,000 a month, for corporate employees with a valid company ID",
+      "Gig Rider — ₹7,500 a month, for delivery and gig workers",
+      "Unlimited km on both plans",
+      "Refundable deposit: ₹2,000 (Corporate), ₹3,000 (Gig Rider) — subject to the condition of the vehicle",
     ],
   },
   {
@@ -55,9 +55,8 @@ const stages: Stage[] = [
     points: [
       "Aadhaar card",
       "Valid driving licence (two-wheeler)",
-      
-      "Your latest salary slip",
-      "Letter from your employer / HR, or proof of work",
+      "Work email, confirmed on your profile page every 6 months (Corporate plan)",
+      "Valid company ID (Corporate plan)",
       "Current address proof",
       "Two passport-size photos",
       "Emergency contact number",
@@ -71,8 +70,7 @@ const stages: Stage[] = [
     desc: "We sign a simple 12-month subscription agreement and collect the first payment.",
     points: [
       "12-month rental agreement, explained line by line",
-      "One-time onboarding fee as per your plan + first month's rental in advance",
-      "Gig Rider only: a ₹3,000 refundable security deposit is collected at handover",
+      "Refundable deposit as per your plan + first month's rental in advance",
       "Insurance and RTO paperwork stay with us — nothing for you to chase",
       "All vehicles are owned by ZYPDRIVE E-MOBILITY",
     ],
@@ -97,7 +95,7 @@ const stages: Stage[] = [
     points: [
       "70+ km range on a full charge, 3–4 hours to charge",
       "Roughly ₹8–10 a day of electricity",
-      "Included kilometres do not carry forward to the next month",
+      "Unlimited km — no extra-km charges",
       "Park under cover whenever you can, especially in the rain",
     ],
   },
@@ -116,11 +114,10 @@ const stages: Stage[] = [
   {
     icon: RefreshCw,
     tag: "Step 8",
-    title: "Renewal, or your own scooter",
+    title: "Renew or return",
     desc: "At the end of 12 months you choose what happens next.",
     points: [
-      "Renew for another 12 months at a ₹2,000 renewal fee, at prevailing rates",
-      "Option to buy the scooter after 3 or 5 years",
+      "Renew for another 12 months at prevailing rates, with no renewal fee",
       "Or simply return it in good condition",
       "To stop, give us 15 days' written notice",
     ],

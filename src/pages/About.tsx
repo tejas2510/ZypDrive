@@ -23,18 +23,18 @@ const principles = [
   },
   {
     icon: Wallet,
-    title: "Almost the cost of your bus fare",
-    desc: "Your monthly rental works out to roughly what you already spend on daily bus fares — without the wait or the crowd.",
+    title: "One predictable monthly cost",
+    desc: "One fixed rental with unlimited km — without the wait or the crowd of public transport.",
   },
   {
     icon: Users,
     title: "Share & save 50%",
-    desc: "Double ride is allowed. Split with a friend, colleague or loved one and bring your cost down to ₹899/month each.",
+    desc: "Double ride is allowed. Split with a friend, colleague or loved one and bring your cost down to ₹3,000/month each.",
   },
   {
     icon: ShieldCheck,
     title: "No down payment, no EMI stress",
-    desc: "No bank loans, no finance chasing you. Starting at ₹1,999/month plus a one-time ₹2,000 onboarding fee (paid once, never on renewal · non-refundable).",
+    desc: "No bank loans, no finance chasing you. Starting at ₹6,000/month plus a refundable deposit from ₹2,000 (subject to the condition of the vehicle).",
   },
   {
     icon: Home,
@@ -175,7 +175,7 @@ const About = () => {
             Ready to <span className="text-gradient">ride with us?</span>
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Start your 15-day free trial — no questions asked.
+            Start your 7-day free trial — no questions asked.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 justify-center">
             <Button asChild variant="hero" size="lg">

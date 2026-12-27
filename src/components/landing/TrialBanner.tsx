@@ -11,7 +11,7 @@ const TrialBanner = () => {
       <div className="container mx-auto flex items-center justify-center relative">
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="animate-pulse">🎉</span>
-          <span>Free trial - 15 days. No questions asked.</span>
+          <span>Free trial - 7 days. No questions asked.</span>
           <span className="animate-pulse">🎉</span>
         </div>
         <button

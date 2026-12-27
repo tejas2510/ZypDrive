@@ -42,28 +42,24 @@ const testimonials = [
     role: "Doctor",
     text: "Emergency calls don't wait for buses. With Zypdrive, I can reach my patients quickly and efficiently. It's been a game-changer for my medical practice.",
     rating: 5,
-    img: asha,
   },
   {
     name: "Meera Singh",
     role: "Financial Analyst",
     text: "Cost-effective and time-saving. I calculated the savings compared to daily auto-rickshaws and buses - Zypdrive wins hands down. Plus, it's empowering!",
     rating: 5,
-    img: kavya,
   },
   {
     name: "Rajni Verma",
     role: "Sales Executive",
     text: "Client meetings across the city are no longer stressful. The scooter gives me the flexibility to plan my day better and never miss an important meeting.",
     rating: 5,
-    img: nagma,
   },
   {
     name: "Pooja Agarwal",
     role: "IT Consultant",
     text: "As someone who works late hours, safety is paramount. Zypdrive's well-maintained scooters and reliable service give me peace of mind every night.",
     rating: 5,
-    img: sunita,
   },
 ];
 
@@ -103,7 +99,7 @@ const Testimonials = () => {
                     <div className="flex items-center gap-3">
                       <Avatar>
                         <AvatarImage src={t.img} alt={`${t.name} photo`} />
-                        <AvatarFallback>{t.name.slice(0, 2)}</AvatarFallback>
+                        <AvatarFallback>{t.name.split(" ").map((w) => w[0]).join("")}</AvatarFallback>
                       </Avatar>
                       <div>
                         <div className="font-medium">{t.name}</div>

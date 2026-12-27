@@ -9,26 +9,24 @@ const FAQ = () => {
           <AccordionItem value="item-1">
             <AccordionTrigger>Is there any downpayment?</AccordionTrigger>
             <AccordionContent>
-              No downpayment. You start with a <span className="font-medium">one-time</span> onboarding fee starting at ₹2,000 (non-refundable, and never charged again on renewal), plus your monthly rental in advance — starting at ₹1,999/month, depending on the plan you choose.
+              No downpayment. You start with a <span className="font-medium">refundable</span> deposit — ₹2,000 on Corporate or ₹3,000 on Gig Rider, subject to the condition of the vehicle — plus your monthly rental in advance: ₹6,000 on Corporate or ₹7,500 on Gig Rider.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-plans">
             <AccordionTrigger>What plans do you offer?</AccordionTrigger>
             <AccordionContent>
-              We offer three plans:
+              We offer two plans, both with <span className="font-medium">unlimited km</span>:
               <ul className="list-disc pl-5 mt-2 space-y-1">
-                <li><span className="font-medium">Green</span> — ₹1,999/month · 30 km/day (750 km/month free) · extra km at ₹4/km.</li>
-                <li><span className="font-medium">Plus</span> — ₹2,599/month · 40 km/day (1,000 km/month free) · extra km at ₹5/km.</li>
-                <li><span className="font-medium">Gig Rider</span> — ₹1,250/week · 80 km/day (2,000 km/month free) · extra km at ₹6/km. Perfect for delivery and gig workers, with <span className="font-medium">all maintenance free</span>.</li>
+                <li><span className="font-medium">Corporate</span> — ₹6,000/month · ₹2,000 refundable deposit. For corporate employees with a valid company ID. Free routine service for the first year (50% discount on actual bills from the 2nd year).</li>
+                <li><span className="font-medium">Gig Rider</span> — ₹7,500/month · ₹3,000 refundable deposit. Perfect for delivery and gig workers, with <span className="font-medium">all maintenance free</span>.</li>
               </ul>
-              All plans include free routine service for the first year (50% discount on actual bills from the 2nd year), home charging and insurance cover.
-
+              Deposits are refunded on return, subject to the condition of the vehicle.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-2">
-            <AccordionTrigger>What if I ride more than my included km?</AccordionTrigger>
+            <AccordionTrigger>Is there a kilometre limit?</AccordionTrigger>
             <AccordionContent>
-              Extra kilometres are charged at ₹4/km on the Green plan, ₹5/km on the Plus plan and ₹6/km on the Gig Rider plan. Note: unused km do not carry forward to the next month.
+              No. Both plans include unlimited km, with no extra-km charges.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-double-ride">
@@ -40,7 +38,7 @@ const FAQ = () => {
           <AccordionItem value="item-agreement">
             <AccordionTrigger>How long is the rental agreement?</AccordionTrigger>
             <AccordionContent>
-              The first rental agreement is for 12 months (1 year) from the start date. After that, a new agreement can be made with the same or revised terms — once we verify your usage and our support team confirms a smooth ride history. Renewals continue at the prevailing monthly rental or as decided by the management, and the onboarding fee is <span className="font-medium">not</span> charged again.
+              The first rental agreement is for 12 months (1 year) from the start date. After that, a new agreement can be made with the same or revised terms — once we verify your usage and our support team confirms a smooth ride history. Renewals continue at the prevailing monthly rental or as decided by the management, and there is <span className="font-medium">no</span> renewal fee.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-3">
@@ -52,13 +50,13 @@ const FAQ = () => {
           <AccordionItem value="item-4">
             <AccordionTrigger>Is service included?</AccordionTrigger>
             <AccordionContent>
-              Routine service is included free for the first 12 months on the Green and Plus plans. From the 2nd year, you get a 50% discount on actual service charges if service is required. On the Gig Rider plan, all maintenance and routine service are free. We'll coordinate convenient service windows for you.
+              Routine service is included free for the first 12 months on the Corporate plan. From the 2nd year, you get a 50% discount on actual service charges if service is required. On the Gig Rider plan, all maintenance and routine service are free. We'll coordinate convenient service windows for you.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-5">
             <AccordionTrigger>How does the free trial work?</AccordionTrigger>
             <AccordionContent>
-              Get a 15-day free trial with no questions asked. Experience the scooter, see if it fits your routine, and then decide to continue. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
+              Get a 7-day free trial with no questions asked. Experience the scooter, see if it fits your routine, and then decide to continue. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-6">
@@ -68,33 +66,27 @@ const FAQ = () => {
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-7">
-            <AccordionTrigger>Are you available in Udupi / Manipal?</AccordionTrigger>
+            <AccordionTrigger>Where do you operate?</AccordionTrigger>
             <AccordionContent>
-              Yes — we currently serve the Udupi–Manipal region in Karnataka, and we'll be expanding to other cities shortly.
+              We currently serve Udupi, Manipal and Bengaluru in Karnataka, and we'll be expanding to other cities shortly.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-8">
             <AccordionTrigger>What about insurance and registration?</AccordionTrigger>
             <AccordionContent>
-              All our scooters are RTO-registered high-speed scooters. Comprehensive insurance is covered in the first year, and third-party insurance from the 2nd year onwards. From the 2nd year, any damage to the vehicle or personal damage is on your account, at actuals as per our authorised service centre. Please always carry your driving licence and insurance copy, and wear a helmet ⛑️.
+              On our RTO-registered models, comprehensive insurance is covered in the first year, and third-party insurance for the next 4 years. Any damage to the vehicle or personal damage, including in the first year, is on your account, at actuals as per our authorised service centre. Please always carry your driving licence and insurance copy, and wear a helmet ⛑️.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-9">
             <AccordionTrigger>Can I use it for long trips?</AccordionTrigger>
             <AccordionContent>
-              Our scooters are designed mainly for daily commute and city travel within Udupi–Manipal. Long inter-city trips are not advisable.
+              Our scooters are designed mainly for daily commute and city travel within Udupi, Manipal or Bengaluru. Long inter-city trips are not advisable.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-10">
             <AccordionTrigger>What if the scooter breaks down?</AccordionTrigger>
             <AccordionContent>
               Please call or WhatsApp us on +91 91087 21342. Our support team will assist you with roadside support or a replacement scooter based on the situation.
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="item-buy">
-            <AccordionTrigger>Can I buy my scooter later?</AccordionTrigger>
-            <AccordionContent>
-              Yes 🎉 After completing <span className="font-medium">3 years</span> you can buy the scooter at <span className="font-medium">40–50% of the original price</span>, and after <span className="font-medium">5 years</span> at <span className="font-medium">25–30%</span> — or at a price we mutually agree upon.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-parking">
@@ -106,7 +98,7 @@ const FAQ = () => {
           <AccordionItem value="item-11">
             <AccordionTrigger>How can I cancel my subscription?</AccordionTrigger>
             <AccordionContent>
-              You can cancel by giving 15 days prior notice as per the terms of your selected plan. Any remaining kilometres are forfeited, and the onboarding fee is a one-time non-refundable charge.
+              You can cancel by giving 15 days prior notice as per the terms of your selected plan. Your deposit is refunded when you return the scooter, subject to the condition of the vehicle.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-docs">
@@ -118,8 +110,8 @@ const FAQ = () => {
                 <li>Driving licence</li>
                 <li>Permanent residential address proof</li>
                 <li>Current residential address proof</li>
-                <li>Your latest salary slip</li>
-                <li>A letter from your company HR confirming your position and recommending the subscription</li>
+                <li>Work email, confirmed on your profile page every 6 months (Corporate plan)</li>
+                <li>Valid company ID (Corporate plan)</li>
               </ul>
 
               It's also BYOH — bring your own helmet — and do follow our Facebook, Instagram, X and LinkedIn pages for regular updates.

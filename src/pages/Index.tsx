@@ -20,13 +20,13 @@ const Index = () => {
       '@type': 'Organization',
       name: 'Zypdrive',
     },
-    areaServed: 'India',
+    areaServed: ['Udupi', 'Manipal', 'Bengaluru'],
     audience: { '@type': 'PeopleAudience', audienceType: 'Working-class women' },
     offers: {
       '@type': 'Offer',
-      price: '1999',
+      price: '6000',
       priceCurrency: 'INR',
-      description: 'Monthly subscription starting at ₹1,999 with 750 km/month free (Green plan, 30 km/day), no downpayment, free routine service in year 1',
+      description: 'Monthly subscription starting at ₹6,000 (Corporate plan) with unlimited km, no downpayment, free routine service in year 1',
     },
   };
 
@@ -39,15 +39,15 @@ const Index = () => {
         name: 'Is there any downpayment?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'No, you can start from ₹1,999 per month on the Green plan with no downpayment — only a one-time ₹2,000 onboarding fee.',
+          text: 'No, you can start from ₹6,000 per month on the Corporate plan with no downpayment — only a ₹2,000 refundable deposit, subject to the condition of the vehicle.',
         },
       },
       {
         '@type': 'Question',
-        name: 'What if I ride more than my included km?',
+        name: 'Is there a kilometre limit?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Green plan includes 30 km/day (750 km/month) with ₹4/km extra. Plus plan includes 40 km/day (1,000 km/month) with ₹5/km extra. Use the calculator to estimate your monthly cost.',
+          text: 'No. Both plans include unlimited km, with no extra-km charges.',
         },
       },
       {
@@ -63,7 +63,7 @@ const Index = () => {
         name: 'Is service included?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Routine service is free for the first 12 months on every plan, including Gig Rider. From the 2nd year, a 50% discount applies on actual service charges.',
+          text: 'Routine service is free for the first 12 months on the Corporate plan, with a 50% discount on actual service charges from the 2nd year. On the Gig Rider plan, all maintenance and routine service are free.',
         },
       },
     ],

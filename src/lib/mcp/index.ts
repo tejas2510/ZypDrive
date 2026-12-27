@@ -10,7 +10,7 @@ export default defineMcp({
   title: "Zypdrive",
   version: "0.1.0",
   instructions:
-    "Tools for Zypdrive — electric scooter subscriptions for women commuters in Udupi/Manipal. Use `list_pricing_plans` and `list_faqs` for plan/service info, and `get_my_account` to identify the signed-in user.",
+    "Tools for Zypdrive — electric scooter subscriptions for women commuters in Udupi, Manipal and Bengaluru. Use `list_pricing_plans` and `list_faqs` for plan/service info, and `get_my_account` to identify the signed-in user.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

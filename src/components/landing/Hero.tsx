@@ -34,7 +34,7 @@ const Hero = () => {
               {/* Free Trial Highlight */}
               <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-gradient-primary text-white mb-4">
                 <span className="text-lg">🎉</span>
-                <span className="font-semibold text-sm md:text-base">FREE TRIAL - 15 DAYS. NO QUESTIONS ASKED!</span>
+                <span className="font-semibold text-sm md:text-base">FREE TRIAL - 7 DAYS. NO QUESTIONS ASKED!</span>
                 <span className="text-lg">🎉</span>
               </div>
               
@@ -43,10 +43,10 @@ const Hero = () => {
               </p>
               <h1 className="mt-4 font-heading text-4xl md:text-5xl leading-tight">
                 Electric scooters for working women starting from
-                <span className="block text-gradient">₹1,999 per month</span>
+                <span className="block text-gradient">₹6,000 per month</span>
               </h1>
               <p className="mt-4 text-muted-foreground max-w-prose">
-                Commute with confidence and predictable costs. No downpayment — just a one-time ₹2,000 onboarding fee (paid once, never on renewal · non-refundable). From 750 km/month free, charge at home, and free routine service for your first year.
+                Commute with confidence and predictable costs. No downpayment — just a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Unlimited km, charge at home, and free routine service for your first year.
               </p>
               <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Button asChild variant="hero" size="lg">
@@ -60,11 +60,11 @@ const Hero = () => {
               <ul className="mt-6 grid grid-cols-2 gap-3 text-sm">
                 <li className="flex items-center gap-2"><CheckCircle className="text-primary" /> No downpayment</li>
                 <li className="flex items-center gap-2"><BatteryCharging className="text-primary" /> Charge at home</li>
-                <li className="flex items-center gap-2"><Home className="text-primary" /> From 750 km/month free</li>
+                <li className="flex items-center gap-2"><Home className="text-primary" /> Unlimited km</li>
                 <li className="flex items-center gap-2"><Wrench className="text-primary" /> Free service, year 1</li>
               </ul>
 
-              <div className="mt-6 text-xs text-muted-foreground">Trusted by 120+ riders in Bengaluru</div>
+              <div className="mt-6 text-xs text-muted-foreground">Trusted by 120+ riders across Udupi, Manipal and Bengaluru</div>
             </div>
 
             <div className="relative">

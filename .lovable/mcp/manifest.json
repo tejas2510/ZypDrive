@@ -19,7 +19,7 @@
       {
         "name": "list_pricing_plans",
         "title": "List pricing plans",
-        "description": "List Zypdrive electric scooter subscription plans available in Udupi/Manipal, including price, included kilometres, extra-km rate and onboarding fee.",
+        "description": "List Zypdrive electric scooter subscription plans available in Udupi, Manipal and Bengaluru, including monthly price, eligibility and refundable deposit.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

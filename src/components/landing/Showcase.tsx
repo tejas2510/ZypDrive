@@ -24,7 +24,7 @@ const Showcase = () => {
             <div className="grid sm:grid-cols-2 gap-4 mt-6">
               <Card className="p-4 bg-background">
                 <div className="text-sm text-muted-foreground">Included mileage</div>
-                <div className="text-xl font-semibold">From 30 km/day · 750 km/month free</div>
+                <div className="text-xl font-semibold">Unlimited km</div>
               </Card>
               <Card className="p-4 bg-background">
                 <div className="text-sm text-muted-foreground">Range per full charge</div>
