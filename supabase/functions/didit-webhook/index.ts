@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { KYC_EMAILS, kycEmail, sendEmail, SITE } from "../_shared/email.ts";
+import { maskAadhaar } from "../_shared/mask-aadhaar.ts";
 
 // Whole-number floats (1.0) -> integers (1), recursively.
 function shortenFloats(v: unknown): unknown {
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
   ];
 
   if (vendorData && knownStatuses.includes(status)) {
-    const decision = (parsed.decision ?? parsed.resubmit_info ?? null) as unknown;
+    const decision = maskAadhaar(parsed.decision ?? parsed.resubmit_info ?? null);
     let reason: string | null = null;
     if (["Declined", "Resubmitted", "Expired", "Kyc Expired", "Abandoned"].includes(status)) {
       const found = new Set<string>();

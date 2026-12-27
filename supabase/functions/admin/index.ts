@@ -12,6 +12,7 @@ import {
   TEAM_EMAIL,
 } from "../_shared/email.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
+import { maskAadhaar } from "../_shared/mask-aadhaar.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
@@ -247,7 +248,7 @@ Deno.serve(async (req) => {
           return null;
         });
         return json({
-          kyc: { status: data.status, reason: data.reason, fresh: !!fresh, decision: fresh ?? data.decision },
+          kyc: { status: data.status, reason: data.reason, fresh: !!fresh, decision: maskAadhaar(fresh ?? data.decision) },
         });
       }
       case "view_documents": {
