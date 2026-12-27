@@ -6,6 +6,7 @@ import { toast } from "@/hooks/use-toast";
 import { call } from "@/components/admin/api";
 import Coupons, { type Coupon } from "@/components/admin/Coupons";
 import Handover from "@/components/admin/Handover";
+import Payments from "@/components/admin/Payments";
 import RiderFiles from "@/components/admin/RiderFiles";
 import DocumentsCard from "@/components/DocumentsCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
@@ -21,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { rupees } from "@/lib/payments";
 import { riderStatus } from "@/lib/riderStatus";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,6 +46,8 @@ type Rider = {
   work_email_status: string | null;
   reverify_by: string | null;
   can_pay: boolean;
+  first_paid: boolean;
+  paid_total: number;
   payment_blocked: boolean;
   decision: string | null;
   decision_reason: string | null;
@@ -97,7 +101,6 @@ const DOCUMENT_NAMES: Record<string, string> = {
   address_proof: "Current address proof",
 };
 
-const rupees = (n: number | null) => `₹${(n ?? 0).toLocaleString("en-IN")}`;
 const price = (r: Rider) =>
   r.first_month === r.later_months ? `${rupees(r.first_month)} a month` : `${rupees(r.first_month)} first month, then ${rupees(r.later_months)}`;
 
@@ -296,8 +299,9 @@ export default function Admin() {
 
   const q = search.trim().toLowerCase();
   const waiting = (r: Rider) => riderStatus(r).color === "orange";
-  // Riders waiting for our team come first.
-  const riders = [...data.riders].sort((a, b) => Number(waiting(b)) - Number(waiting(a))).filter((r) => `${r.login_email} ${r.work_email ?? ""} ${r.phone ?? ""}`.toLowerCase().includes(q));
+  // Riders waiting for our team come first, and those who have paid before the rest.
+  const urgency = (r: Rider) => (waiting(r) ? (r.first_paid ? 2 : 1) : 0);
+  const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) => `${r.login_email} ${r.work_email ?? ""} ${r.phone ?? ""}`.toLowerCase().includes(q));
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
@@ -306,6 +310,7 @@ export default function Admin() {
         rider.kyc_status !== "Approved" && "the ID check",
         rider.documents_status !== "approved" && "approved documents",
         rider.plan !== "gig" && rider.work_email_status !== "approved" && "an approved work email",
+        !rider.first_paid && "the first payment",
       ].filter(Boolean)
     : [];
   const used: Record<string, number> = {};
@@ -379,7 +384,7 @@ export default function Admin() {
                     {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
                   </TableCell>
                   <TableCell>
-                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.can_pay ? "Ready to pay" : "Not ready"}
+                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}
                     {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{when(r.last_sign_in_at)}</TableCell>
@@ -587,9 +592,9 @@ export default function Admin() {
                   </div>
                   <p className="text-muted-foreground">
                     {rider.first_month !== null && `${price(rider)}, plus ${rupees(rider.deposit)} deposit${rider.coupon_code ? `, code ${rider.coupon_code}` : ""}. `}
-                    {rider.can_pay ? "Ready to pay. " : "Cannot pay yet. "}
+                    {rider.first_paid ? "First payment received. " : rider.can_pay ? "Ready to pay. " : "Cannot pay yet. "}
                     {rider.decision === "rejected"
-                      ? `Reason given: ${rider.decision_reason}. If they paid, refund them in full.`
+                      ? `Reason given: ${rider.decision_reason}. ${rider.paid_total > 0 ? `Refund them ${rupees(rider.paid_total)}, then record it below.` : "Nothing to refund."}`
                       : unfinished.length > 0 && `Still missing: ${unfinished.join(", ")}.`}
                   </p>
                 </div>
@@ -641,6 +646,15 @@ export default function Admin() {
                   <Label htmlFor="block-payment">Stop this rider from paying</Label>
                 </div>
               </div>
+
+              <Payments
+                key={`payments-${rider.user_id}`}
+                userId={rider.user_id}
+                due={rider.first_month === null ? null : rider.first_month + (rider.deposit ?? 0)}
+                paid={rider.paid_total}
+                firstPaid={rider.first_paid}
+                onChange={load}
+              />
 
               <Handover key={rider.user_id} userId={rider.user_id} note={rider.handover_note} onSaved={load} />
 

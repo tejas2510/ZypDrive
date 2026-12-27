@@ -4,6 +4,8 @@ export type RiderState = {
   documents_status: string;
   work_email_status: string | null;
   decision: string | null;
+  payment_blocked: boolean;
+  first_paid?: boolean;
 };
 export type RiderStatus = { color: "red" | "yellow" | "orange" | "green"; label: string };
 
@@ -20,7 +22,9 @@ export function riderStatus(r: RiderState): RiderStatus {
     kyc === "Approved" &&
     HANDED_IN.includes(r.documents_status) &&
     (r.plan === "gig" || HANDED_IN.includes(r.work_email_status ?? ""));
-  if (everythingIn) return { color: "orange", label: "Waiting for our check" };
+  if (everythingIn) {
+    return { color: "orange", label: r.first_paid ? "Paid, waiting for our check" : r.payment_blocked ? "Payment on hold" : "Ready to pay" };
+  }
   if (kyc === "Not Started" && !r.plan && !r.work_email_status) return { color: "red", label: "Not verified" };
   return { color: "yellow", label: "In progress" };
 }

@@ -184,6 +184,41 @@ export function decisionEmail(value: string, reason: string | null): string {
   );
 }
 
+const PAYMENT_NAMES: Record<string, string> = { first: "First month and deposit", rent: "Monthly rent", other: "Other" };
+const METHOD_NAMES: Record<string, string> = { upi: "UPI", bank: "Bank transfer", cash: "Cash" };
+
+export type PaymentLine = {
+  amount: number;
+  is_refund: boolean;
+  purpose: string;
+  method: string;
+  reference: string | null;
+  paid_on: string;
+};
+
+export function receipt(p: PaymentLine): { subject: string; text: string; html: string } {
+  const amount = `₹${p.amount.toLocaleString("en-IN")}`;
+  const subject = p.is_refund ? `We refunded you ${amount}` : `We received your payment of ${amount}`;
+  const lines: [string, string][] = [
+    ["Amount", amount],
+    ["For", PAYMENT_NAMES[p.purpose]],
+    [p.is_refund ? "Sent by" : "Paid by", METHOD_NAMES[p.method]],
+    ...(p.reference ? [["Reference", p.reference] as [string, string]] : []),
+    ["Date", p.paid_on.split("-").reverse().join("-")],
+  ];
+  const wrong = "If any of this looks wrong, reply to this email.";
+  return {
+    subject,
+    text: `${subject}.\n\n${lines.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${wrong}`,
+    html: layout(
+      subject,
+      subject,
+      facts(lines) + paragraph(wrong) + button(`${SITE}/profile`, "Open my profile"),
+      "You got this because you have an account on zypdrive.com. Questions? Just reply to this email.",
+    ),
+  };
+}
+
 export function riderCheckEmail(loginEmail: string, workEmail: string, companyApproved: boolean): string {
   return layout(
     `${escapeHtml(workEmail)} is ready for your final check.`,

@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { DECISION_EMAILS, decisionEmail, DOCUMENT_NAMES, documentRejectedEmail, sendEmail, SITE } from "../_shared/email.ts";
+import { DECISION_EMAILS, decisionEmail, DOCUMENT_NAMES, documentRejectedEmail, receipt, sendEmail, SITE } from "../_shared/email.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     };
 
     const body = await req.json().catch(() => ({}));
-    const { action, user_id, domain, value, type, path, reason, coupon } = body;
+    const { action, user_id, domain, value, type, path, reason, coupon, payment } = body;
 
     if (action === "overview") {
       const balance = diditBalance();
@@ -269,6 +269,88 @@ Deno.serve(async (req) => {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
         await log(action, rider.email, value);
         await saveRider({ blocked: value });
+        return json({ ok: true });
+      }
+      case "view_payments": {
+        await log(action, rider.email);
+        const { data, error } = await db
+          .from("payments")
+          .select("id, amount, is_refund, purpose, method, reference, paid_on, settles, recorded_by, removed_at")
+          .eq("user_id", rider.id)
+          .order("created_at");
+        if (error) throw error;
+        return json({ payments: data });
+      }
+      // Money the team collected or returned itself, by UPI, bank transfer or cash.
+      case "add_payment": {
+        const p = payment ?? {};
+        const reference = String(p.reference ?? "").replace(/\s+/g, "").toUpperCase() || null;
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        if (!Number.isInteger(p.amount) || p.amount < 1 || p.amount > 1000000) {
+          return json({ error: "Enter the amount in whole rupees." }, 400);
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(p.paid_on ?? "") || p.paid_on < "2020-01-01" || p.paid_on > today) {
+          return json({ error: "Please check the date. It cannot be in the future." }, 400);
+        }
+        if (reference && reference.length > 60) return json({ error: "That reference number is too long." }, 400);
+        if (!["first", "rent", "other"].includes(p.purpose) || !["upi", "bank", "cash"].includes(p.method)) {
+          return json({ error: "bad_request" }, 400);
+        }
+        const used = "That reference number is already recorded, here or for another rider.";
+        if (reference) {
+          const { data, error } = await db.from("payments").select("id").eq("reference", reference).is("removed_at", null).limit(1);
+          if (error) throw error;
+          if (data.length) return json({ error: used }, 400);
+        }
+        const line = {
+          amount: p.amount as number,
+          is_refund: p.is_refund === true,
+          purpose: p.purpose as string,
+          method: p.method as string,
+          reference,
+          paid_on: p.paid_on as string,
+        };
+        if (line.is_refund) {
+          const { data: rows, error } = await db.rpc("admin_riders").eq("user_id", rider.id);
+          if (error) throw error;
+          const paid = rows[0].paid_total;
+          if (line.amount > paid) return json({ error: `This rider has paid ₹${paid.toLocaleString("en-IN")}, so you cannot refund more than that.` }, 400);
+        }
+        await log(
+          action,
+          rider.email,
+          `${line.is_refund ? "refunded" : "received"} ₹${line.amount} by ${line.method}${reference ? `, ${reference}` : ""}, for ${line.purpose}${p.settles === true ? ", accepted as the full first payment" : ""}`,
+        );
+        const { error } = await db
+          .from("payments")
+          .insert({ ...line, user_id: rider.id, settles: p.settles === true && !line.is_refund, recorded_by: me.email });
+        if (error?.code === "23505") return json({ error: used }, 400);
+        if (error) throw error;
+        if (p.email_rider !== true) return json({ ok: true, emailed: null });
+        // Already saved, so a failed email must not fail the request.
+        const mail = receipt(line);
+        const emailed = await sendEmail(rider.email!, mail.subject, mail.text, mail.html).then(() => true, (e) => {
+          console.error("receipt email failed", e);
+          return false;
+        });
+        return json({ ok: true, emailed });
+      }
+      case "remove_payment": {
+        const { data, error } = await db
+          .from("payments")
+          .select("amount, is_refund, method")
+          .eq("id", String(value))
+          .eq("user_id", rider.id)
+          .is("removed_at", null)
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return json({ error: "That line is already removed." }, 404);
+        await log(action, rider.email, `${data.is_refund ? "refund of" : "payment of"} ₹${data.amount} by ${data.method}`);
+        const { error: removeError } = await db
+          .from("payments")
+          .update({ removed_at: new Date().toISOString() })
+          .eq("id", String(value));
+        if (removeError) throw removeError;
         return json({ ok: true });
       }
       case "set_decision": {

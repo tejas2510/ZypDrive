@@ -430,6 +430,18 @@ export type Database = {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: string
       }
+      my_payments: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount: number
+          id: string
+          is_refund: boolean
+          method: string
+          paid_on: string
+          purpose: string
+          reference: string | null
+        }[]
+      }
       my_progress: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -440,9 +452,11 @@ export type Database = {
           deposit: number | null
           documents_status: string
           first_month: number | null
+          first_paid: boolean
           kyc_status: string | null
           later_months: number | null
           monthly_price: number | null
+          paid_total: number
           payment_blocked: boolean
           plan: string | null
           work_email_status: string | null

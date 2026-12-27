@@ -9,11 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { rupees } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 
 export type Progress = Database["public"]["Functions"]["my_progress"]["Returns"][number];
-
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 const COUPON_PROBLEM: Record<string, string> = {
   invalid: "That code doesn't work. Please check it and try again.",
@@ -43,9 +42,11 @@ function steps(p: Progress): { title: string; note: string; done: boolean; actio
       : [{ title: "Work email", done: emailIn, note: emailIn ? "Done." : "Corporate plan only. Confirm it below." }]),
     {
       title: "Payment",
-      done: false,
+      done: p.first_paid,
       // The team contacts riders about payment until online payment is built.
-      note: p.can_pay
+      note: p.first_paid
+        ? "Received. Thank you."
+        : p.can_pay
         ? "You're ready to pay. Our team will contact you about payment."
         : p.payment_blocked
           ? "Payment is on hold. Please contact us."

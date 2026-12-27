@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { KYC_FAILED } from "@/components/KycStatusPill";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
+import PaymentsCard from "@/components/PaymentsCard";
 import ProgressCard, { type Progress } from "@/components/ProgressCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import WorkEmailCard from "@/components/WorkEmailCard";
@@ -87,6 +88,7 @@ export default function Profile() {
           </div>
         </Card>
         {progress && <ProgressCard progress={progress} onChange={loadProgress} />}
+        {user && <PaymentsCard />}
         {user && <HandoverCard />}
         {user && <DocumentsCard userId={user.id} onChange={loadProgress} />}
         {user && progress?.plan !== "gig" && <WorkEmailCard onChange={loadProgress} />}

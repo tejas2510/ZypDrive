@@ -133,6 +133,26 @@ BEGIN
   UPDATE public.work_email_verifications SET verified_at = now() - interval '7 months' WHERE user_id = b;
   ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = b), 'corporate rider needs a valid work email';
 
+  -- payments: b is a gig rider again, so 7,500 + 3,000 is due
+  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
+  ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'nothing paid yet';
+  INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (b, 10000, 'first', 'upi', 'ref1', current_date, 't');
+  ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 10000 FROM public.riders WHERE user_id = b), 'part payment';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 500, 'first', 'cash', current_date, 't');
+  ASSERT (SELECT NOT can_pay AND first_paid AND paid_total = 10500 FROM public.riders WHERE user_id = b), 'paid in two parts';
+  UPDATE public.payments SET removed_at = now() WHERE user_id = b AND method = 'cash';
+  ASSERT (SELECT can_pay AND NOT first_paid FROM public.riders WHERE user_id = b), 'a removed line does not count';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, settles, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, true, 't');
+  ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'team accepted less';
+  INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 10001, true, 'first', 'bank', current_date, 't');
+  ASSERT (SELECT NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'refunded in full';
+  BEGIN
+    INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (a, 5, 'rent', 'upi', 'REF1', current_date, 't');
+    RAISE EXCEPTION 'the same transfer was counted twice';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  ASSERT (SELECT paid_total FROM public.riders WHERE user_id = a) = 0, 'one rider''s money never shows on another';
+
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
   ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '666666') = 'ok', 'send';
@@ -170,6 +190,10 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.payments', 'SELECT')
+    AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
+    AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')
+    AND NOT has_function_privilege('anon', 'public.my_payments()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_work_email()', 'EXECUTE'), 'grants';
 END $$;
