@@ -174,6 +174,22 @@ export type Database = {
           },
         ]
       }
+      password_reset_sends: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       rider_payments: {
         Row: {
           enabled: boolean
@@ -322,6 +338,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      allow_password_reset: { Args: { p_email: string }; Returns: boolean }
       confirm_work_email_code: {
         Args: { p_code: string; p_user_id: string }
         Returns: string
