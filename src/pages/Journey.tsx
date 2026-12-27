@@ -70,6 +70,7 @@ const stages: Stage[] = [
       "12-month rental agreement, explained line by line",
       "Refundable deposit as per your plan + first month's rental in advance",
       "Pay as soon as your ID check passes. If we can't approve you after that, you get a full refund",
+      "7-day free trial: return the scooter within 7 days of handover for a full refund, less any damage",
       "Insurance and RTO paperwork stay with us — nothing for you to chase",
       "All vehicles are owned by ZYPDRIVE E-MOBILITY",
     ],

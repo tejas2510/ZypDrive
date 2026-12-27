@@ -54,12 +54,17 @@ const sections = [
           Corporate plan, for corporate employees with a valid company ID, and{" "}
           <span className="font-medium text-foreground">₹7,500</span> on the Gig Rider plan. Rentals are payable in
           advance and may be revised in line with operational costs. If the agreement is cancelled,
-          the advance rental for the unused portion is non-refundable.
+          the advance rental for the unused portion is non-refundable, except during the 7-day free trial.
         </li>
         <li>
           You can pay once your online ID check has passed and your documents are uploaded. We check your
           details after payment. If we cannot approve you, we refund{" "}
           <span className="font-medium text-foreground">everything you paid</span>.
+        </li>
+        <li>
+          <span className="font-medium text-foreground">7-day free trial:</span> you pay the first month's rental
+          and the deposit before handover. If you return the vehicle within 7 days of handover, we refund everything
+          you paid, less the cost of any damage. No notice is needed.
         </li>
         <li>
           Both plans include <span className="font-medium text-foreground">unlimited kilometres</span>. There
@@ -190,8 +195,8 @@ const sections = [
     title: "11. Cancellation",
     body: (
       <p>
-        All cancellations require a <span className="font-medium text-foreground">15 days notice
-        period</span>. The deposit is refunded when the
+        After the 7-day free trial, all cancellations require a{" "}
+        <span className="font-medium text-foreground">15 days notice period</span>. The deposit is refunded when the
         vehicle is returned, subject to the condition of the vehicle.
       </p>
     ),

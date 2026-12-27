@@ -129,7 +129,9 @@ export default function ProgressCard({ progress: p, onChange }: { progress: Prog
                 ? `${rupees(p.first_month)} a month`
                 : `${rupees(p.first_month)} for the first month, then ${rupees(p.later_months)} a month`}
             </div>
-            <p className="text-sm text-muted-foreground">Plus a {rupees(p.deposit ?? 0)} refundable deposit.</p>
+            <p className="text-sm text-muted-foreground">
+              Plus a {rupees(p.deposit ?? 0)} refundable deposit. Return the scooter within 7 days for a full refund, less any damage.
+            </p>
           </div>
         )}
         <form className="space-y-2" onSubmit={addCode}>

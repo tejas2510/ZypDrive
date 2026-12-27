@@ -56,7 +56,7 @@ const FAQ = () => {
           <AccordionItem value="item-5">
             <AccordionTrigger>How does the free trial work?</AccordionTrigger>
             <AccordionContent>
-              Get a 7-day free trial with no questions asked. Experience the scooter, see if it fits your routine, and then decide to continue. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
+              You pay the first month's rent and the deposit before we hand over the scooter. If it isn't for you, return it within 7 days of handover and we refund everything, less the cost of any damage. No questions asked. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-6">
@@ -98,7 +98,7 @@ const FAQ = () => {
           <AccordionItem value="item-11">
             <AccordionTrigger>How can I cancel my subscription?</AccordionTrigger>
             <AccordionContent>
-              You can cancel by giving 15 days prior notice as per the terms of your selected plan. Your deposit is refunded when you return the scooter, subject to the condition of the vehicle.
+              In the first 7 days, just return the scooter for a full refund, less the cost of any damage. After that, you can cancel by giving 15 days prior notice as per the terms of your selected plan. Your deposit is refunded when you return the scooter, subject to the condition of the vehicle.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-docs">
