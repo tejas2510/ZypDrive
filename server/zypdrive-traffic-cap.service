@@ -1,0 +1,14 @@
+# Oracle gives 10 TB of outgoing traffic free each month. 28 Mbit/s all month is 9.4 TB, so it can never be passed.
+# Applies to everything on this server, ZypTrack included.
+[Unit]
+Description=Keep outgoing traffic inside Oracle's free 10 TB a month
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'tc qdisc replace dev "$(ip route show default | sed -E "s/.* dev ([^ ]+).*/\\1/;q")" root cake bandwidth 28mbit'
+
+[Install]
+WantedBy=multi-user.target
