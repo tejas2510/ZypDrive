@@ -315,7 +315,21 @@ export function riderCheckEmail(loginEmail: string, workEmail: string, companyAp
   );
 }
 
-export async function sendEmail(to: string, subject: string, text: string, html: string) {
+/** A message from the website's contact form. `last` is true when no more alerts are sent today. */
+export function contactEmail(name: string, email: string, phone: string, message: string, last: boolean): string {
+  return layout(
+    escapeHtml(message.slice(0, 120)),
+    "New message from the website",
+    facts([["Name", name], ["Email", email || "Not given"], ["Phone", phone || "Not given"]]) +
+      paragraph(reasonHtml(message)) +
+      (email ? paragraph("Reply to this email to answer them.") : "") +
+      (last ? paragraph("<strong>You have had many messages today.</strong> Any more will be in admin only, without an email.") : "") +
+      button(`${SITE}/admin`, "Open admin"),
+    "Internal alert for the Zypdrive team. The message was typed by a visitor, so be careful with any links in it.",
+  );
+}
+
+export async function sendEmail(to: string, subject: string, text: string, html: string, replyTo = TEAM_EMAIL) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -326,7 +340,7 @@ export async function sendEmail(to: string, subject: string, text: string, html:
     body: JSON.stringify({
       from: FROM,
       to: [to],
-      reply_to: [TEAM_EMAIL],
+      reply_to: [replyTo],
       subject,
       text,
       html,
