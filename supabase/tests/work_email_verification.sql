@@ -202,6 +202,26 @@ BEGIN
   DELETE FROM public.payment_settings;
   ASSERT public.gst_rate() = 18, 'on by default';
 
+  -- deleting an account: a has nothing left but one payment line, b has payments
+  ASSERT NOT public.can_delete_account(b), 'money was involved';
+  ASSERT NOT public.can_delete_account(a), 'one payment is enough to keep the record';
+  DELETE FROM public.payments WHERE user_id = a;
+  UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = a;
+  ASSERT NOT public.can_delete_account(a), 'approved riders have a scooter';
+  UPDATE public.rider_payments SET decision = 'rejected' WHERE user_id = a;
+  ASSERT public.can_delete_account(a), 'nothing to keep';
+  INSERT INTO public.admins (user_id) VALUES (a);
+  ASSERT NOT public.can_delete_account(a), 'never an admin';
+  DELETE FROM public.admins WHERE user_id = a;
+
+  -- contact form: 3 an hour from one sender
+  FOR i IN 1..3 LOOP
+    ASSERT public.add_contact_message('T', 'flood@test.invalid', NULL, 'hi'), 'message ' || i;
+  END LOOP;
+  ASSERT NOT public.add_contact_message('T', 'flood@test.invalid', NULL, 'hi'), 'fourth from the same email';
+  ASSERT public.add_contact_message('T', '', '0000000000', 'hi'), 'someone else still can, without an email';
+  ASSERT public.add_contact_message('T', '', '0000000001', 'hi'), 'two people without an email are not the same sender';
+
   -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
   UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
   ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '666666') = 'ok', 'send';
@@ -240,6 +260,9 @@ BEGIN
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.payments', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.contact_messages', 'INSERT')
+    AND NOT has_function_privilege('anon', 'public.add_contact_message(text, text, text, text)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.can_delete_account(uuid)', 'EXECUTE')
     AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
     AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')
     AND NOT has_function_privilege('anon', 'public.my_payments()', 'EXECUTE')

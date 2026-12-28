@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import GoogleButton from "@/components/GoogleButton";
+import { useCaptcha } from "@/hooks/useCaptcha";
 import { KYC_LOCKED } from "@/components/KycStatusPill";
 import { Loader2 } from "lucide-react";
 
@@ -32,6 +34,7 @@ function friendly(message: string): string {
   if (m.includes("already registered") || m.includes("already been registered")) return "You already have an account with this email. Please sign in instead.";
   if (m.includes("token has expired") || m.includes("expired")) return "That code is wrong or too old. Check the newest email, or tap 'Send a new code'.";
   if (m.includes("invalid token") || m.includes("otp")) return "That code doesn't look right. Please check the email and retype it.";
+  if (m.includes("captcha")) return "We couldn't check that you're not a robot. Please refresh the page and try again.";
   if (m.includes("password should be")) return "Please use a password of at least 8 characters.";
   if (m.includes("rate limit") || m.includes("too many") || m.includes("for security purposes")) return "Too many attempts. Please wait a minute and try again.";
   return message;
@@ -49,6 +52,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const { box: captchaBox, getToken } = useCaptcha();
   const codeRef = useRef<HTMLInputElement>(null);
 
   // Signing in, by password, code or an existing session, ends up here.
@@ -88,7 +92,11 @@ export default function Login() {
   async function resend() {
     if (cooldown > 0) return;
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { captchaToken: await getToken() },
+      });
       if (error) throw error;
       setCooldown(60);
       setNotice("A new code is on its way. It can take a minute to arrive.");
@@ -103,14 +111,14 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "forgot") {
-        const { error } = await supabase.functions.invoke("password-reset", { body: { email: email.trim() } });
+        const { error } = await supabase.functions.invoke("password-reset", { body: { email: email.trim(), captcha: await getToken() } });
         if (error) throw new Error("We couldn't send the link. Please try again in a minute.");
         setNotice("If that email has an account, a link to set a new password is on its way.");
         return;
       }
 
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { captchaToken: await getToken() } });
         if (error) throw error;
         // An address that already has an account comes back without identities, and no code is sent.
         if (data.user?.identities?.length === 0) throw new Error("already registered");
@@ -127,7 +135,11 @@ export default function Login() {
         });
         if (error) throw error;
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+          options: { captchaToken: await getToken() },
+        });
         if (error?.code === "email_not_confirmed") {
           // They left before entering the code. Send a new one and pick up from there.
           setCode("");
@@ -177,6 +189,8 @@ export default function Login() {
         {notice && (
           <p className="text-sm text-center font-medium text-green-600 dark:text-green-400">{notice}</p>
         )}
+
+        {(mode === "signin" || mode === "signup") && <GoogleButton next={next} />}
 
         <form className="space-y-4" onSubmit={submit}>
           {mode !== "otp" && (
@@ -239,6 +253,7 @@ export default function Login() {
             </div>
           )}
 
+          {captchaBox}
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {busy

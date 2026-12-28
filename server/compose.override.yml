@@ -27,6 +27,16 @@ services:
       GOTRUE_HOOK_SEND_EMAIL_ENABLED: "true"
       GOTRUE_HOOK_SEND_EMAIL_URI: https://api.zypdrive.com/functions/v1/auth-email
       GOTRUE_HOOK_SEND_EMAIL_SECRETS: ${SEND_EMAIL_HOOK_SECRET}
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
+      GOTRUE_MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED: "true"
+      # Off until set-login-keys.sh has stored the keys in .env.
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ON:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://api.zypdrive.com/auth/v1/callback
+      GOTRUE_SECURITY_CAPTCHA_ENABLED: ${CAPTCHA_ON:-false}
+      GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
+      GOTRUE_SECURITY_CAPTCHA_SECRET: ${TURNSTILE_SECRET:-}
 
   storage:
     depends_on: !override
@@ -40,6 +50,7 @@ services:
       # Links to uploaded documents are built from this, so it must be the address browsers use.
       SUPABASE_URL: https://api.zypdrive.com
       SEND_EMAIL_HOOK_SECRET: ${SEND_EMAIL_HOOK_SECRET}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
     # RESEND_API_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET. Never in git.
     env_file:
       - path: ./secrets.env

@@ -1,12 +1,12 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
-import { sendEmail, signupCodeEmail } from "../_shared/email.ts";
+import { passwordChangedEmail, sendEmail, signupCodeEmail, SITE } from "../_shared/email.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const refuse = (status: number, message: string) => json({ error: { http_code: status, message } }, status);
 
-// The login server calls this when it has an email to send. Only sign-up codes go out from here: password resets have
-// their own function, and nothing else on the site needs one.
+// The login server calls this when it has an email to send: sign-up codes and "your password was changed". Password resets
+// have their own function, and nothing else on the site needs one.
 Deno.serve(async (req) => {
   const raw = await req.text();
   let event: { user: { email: string }; email_data: { token: string; email_action_type: string } };
@@ -19,6 +19,16 @@ Deno.serve(async (req) => {
   }
 
   const { token, email_action_type } = event.email_data;
+  if (email_action_type === "password_changed_notification") {
+    // The password has already changed, so a failed email must not turn that into an error.
+    await sendEmail(
+      event.user.email,
+      "Your Zypdrive password was changed",
+      `The password for your Zypdrive account was just changed.\n\nIf this wasn't you, choose a new one now: ${SITE}/login`,
+      passwordChangedEmail(),
+    ).catch((e) => console.error("password alert failed", e));
+    return json({});
+  }
   if (email_action_type !== "signup") return refuse(400, "This email is not available.");
   try {
     await sendEmail(

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { isHuman } from "../_shared/captcha.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
 
 const corsHeaders = {
@@ -22,6 +23,12 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
   const body = await req.json().catch(() => ({}));
+  if (!(await isHuman(body?.captcha).catch(() => false))) {
+    return new Response(JSON.stringify({ error: "captcha" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   const email = String(body?.email ?? "").trim().toLowerCase();
   if (email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     EdgeRuntime.waitUntil(handle(email).catch((e) => console.error("password-reset", e?.message ?? e)));

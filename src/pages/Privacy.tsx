@@ -59,7 +59,9 @@ const sections = [
         <ul className={LIST}>
           <li>Didit, which runs the online ID check and holds the photos and video from it</li>
           <li>Oracle Cloud, which hosts our database and your files in Mumbai</li>
-          <li>Vercel, which hosts this website, and Google, which supplies its fonts</li>
+          <li>Vercel, which hosts this website</li>
+          <li>Google, which supplies its fonts, and signs you in if you choose "Continue with Google"</li>
+          <li>Cloudflare, which checks that our forms are sent by people and not robots</li>
           <li>Resend, which sends our emails</li>
         </ul>
         <p>
@@ -74,7 +76,8 @@ const sections = [
     body: (
       <p>
         We keep your information while you have an account or a scooter with us, and after that only as long as we need it for
-        tax, insurance, a dispute or another legal duty. You can ask us to delete the rest at any time.
+        tax, insurance, a dispute or another legal duty. You can delete your account from your account page before you have
+        paid us, or ask us to delete the rest at any time.
       </p>
     ),
   },

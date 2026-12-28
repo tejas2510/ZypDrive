@@ -7,6 +7,7 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KYC_FAILED } from "@/components/KycStatusPill";
+import AccountSettings from "@/components/AccountSettings";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
 import PayCard from "@/components/PayCard";
@@ -144,6 +145,13 @@ export default function Profile() {
             <summary className="cursor-pointer py-2 font-medium text-primary">See or change my details</summary>
             <DocumentsCard userId={user.id} onChange={loadProgress} />
             {step !== "email" && !emailExpired && progress?.plan === "corporate" && <WorkEmailCard onChange={loadProgress} />}
+          </details>
+        )}
+
+        {user && (
+          <details className="mt-3">
+            <summary className="cursor-pointer py-2 font-medium text-primary">Password and account</summary>
+            <AccountSettings user={user} />
           </details>
         )}
 

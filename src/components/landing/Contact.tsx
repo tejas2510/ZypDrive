@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { useCaptcha } from "@/hooks/useCaptcha";
 
 const contactSchema = z
   .object({
@@ -38,6 +39,7 @@ const Contact = () => {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const { box: captchaBox, getToken } = useCaptcha();
 
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -53,12 +55,7 @@ const Contact = () => {
     setSent(false);
 
     try {
-      const { error } = await supabase.from("contact_messages").insert({
-        name: parsed.data.name,
-        email: parsed.data.email || "",
-        phone: parsed.data.phone || null,
-        message: parsed.data.message,
-      });
+      const { error } = await supabase.functions.invoke("contact", { body: { ...parsed.data, captcha: await getToken() } });
 
       if (error) throw error;
 
@@ -110,6 +107,7 @@ const Contact = () => {
                 ? "Your message is sent — we'll reply within 24 hours. No spam—ever."
                 : "We'll reply within 24 hours. No spam—ever."}
             </p>
+            {captchaBox}
             <Button type="submit" variant="hero" disabled={submitting}>
               {submitting ? "Sending…" : "Send message"}
             </Button>

@@ -19,3 +19,8 @@ Database console: `sudo docker exec -it supabase-db psql -U postgres`
 
 Sign-up codes: the login server calls the `auth-email` function, signed with `SEND_EMAIL_HOOK_SECRET` from `.env`.
 Without that secret in `.env`, nobody can create an account.
+
+Google sign-in and the bot check: `set-login-keys.sh` stores the keys in `.env`. Then add `GOOGLE_ON=true` or
+`CAPTCHA_ON=true` to `.env` and run `sudo docker compose up -d auth functions`. Before turning the bot check on, publish the
+website with `VITE_TURNSTILE_SITE_KEY`, or nobody can sign in. To turn it off, set `CAPTCHA_ON=false` and empty
+`TURNSTILE_SECRET`.

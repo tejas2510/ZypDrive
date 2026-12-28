@@ -126,6 +126,28 @@ export function codeEmail(code: string): string {
   );
 }
 
+export function passwordChangedEmail(): string {
+  return layout(
+    "If this wasn't you, set a new password now.",
+    "Your password was changed",
+    paragraph("The password for your Zypdrive account was just changed.") +
+      paragraph("<strong>If this was you,</strong> there is nothing to do.") +
+      paragraph("<strong>If it wasn't,</strong> choose a new password straight away and reply to this email.") +
+      button(`${SITE}/login`, "Go to sign in"),
+    "You got this because the password for this address changed on zypdrive.com.",
+  );
+}
+
+export function accountDeletedEmail(): string {
+  return layout(
+    "Your account, documents and ID check are gone.",
+    "Your account is deleted",
+    paragraph("We have deleted your Zypdrive account, your documents and your ID check, as you asked.") +
+      paragraph("Copies in our backups are removed within 30 days. If this wasn't you, reply to this email."),
+    "You got this because the account for this address was deleted on zypdrive.com.",
+  );
+}
+
 export function signupCodeEmail(code: string): string {
   return layout(
     "Enter this code to finish creating your account.",
