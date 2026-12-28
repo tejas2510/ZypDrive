@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-/** 18 when GST is on, 0 when the team has turned it off. Undefined until it is known. */
+/** 5 when GST is on, 0 when the team has turned it off. Undefined until it is known. */
 export function useGstRate(): number | undefined {
   const [rate, setRate] = useState<number>();
   useEffect(() => {

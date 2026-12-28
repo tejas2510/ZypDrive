@@ -185,11 +185,11 @@ BEGIN
   UPDATE public.payment_settings SET gst_on = true;
   ASSERT (SELECT first_paid AND first_due = 10500 FROM public.riders WHERE user_id = b), 'turning GST on does not undo a payment';
   UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = b;
-  ASSERT (SELECT first_due = 6000 + 1080 + 2000 AND first_paid FROM public.riders WHERE user_id = b), 'the other plan is worked out afresh';
+  ASSERT (SELECT first_due = 6000 + 300 + 2000 AND first_paid FROM public.riders WHERE user_id = b), 'the other plan is worked out afresh';
   UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
   UPDATE public.payments SET removed_at = now() WHERE user_id = b;
-  ASSERT (SELECT (first_gst, later_gst, first_due, first_paid) = (1350, 1350, 11850, false) FROM public.riders WHERE user_id = b), 'GST on rent, not on the deposit';
-  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 11849, 'first', 'cash', current_date, 't');
+  ASSERT (SELECT (first_gst, later_gst, first_due, first_paid) = (375, 375, 10875, false) FROM public.riders WHERE user_id = b), 'GST on rent, not on the deposit';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 10874, 'first', 'cash', current_date, 't');
   ASSERT (SELECT NOT first_paid FROM public.riders WHERE user_id = b), 'one rupee short';
   INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, 't');
   ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'paid with GST';
@@ -198,9 +198,9 @@ BEGIN
   INSERT INTO public.coupons (code, rupees_off, every_month) VALUES ('GST500', 500, false);
   INSERT INTO public.rider_payments (user_id, coupon_code) VALUES (b, 'GST500') ON CONFLICT (user_id) DO UPDATE SET coupon_code = 'GST500';
   UPDATE public.payment_settings SET gst_on = true;
-  ASSERT (SELECT (first_gst, later_gst) = (1260, 1350) FROM public.riders WHERE user_id = b), 'GST after the discount';
+  ASSERT (SELECT (first_gst, later_gst) = (350, 375) FROM public.riders WHERE user_id = b), 'GST after the discount';
   DELETE FROM public.payment_settings;
-  ASSERT public.gst_rate() = 18, 'on by default';
+  ASSERT public.gst_rate() = 5, 'on by default';
 
   -- deleting an account: a has nothing left but one payment line, b has payments
   ASSERT NOT public.can_delete_account(b), 'money was involved';

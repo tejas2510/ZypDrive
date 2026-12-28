@@ -44,7 +44,7 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
     setBusy(true);
     try {
       await call({ action: "set_gst", value });
-      toast({ title: value ? "18% GST is now added to rent" : "GST is off" });
+      toast({ title: value ? "5% GST is now added to rent" : "GST is off" });
       await onChange();
     } catch (err) {
       toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
@@ -56,11 +56,11 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
     <div className="max-w-2xl space-y-6">
       <Card className="space-y-2 p-5">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="gst" className="font-heading text-xl">Add 18% GST to rent</Label>
+          <Label htmlFor="gst" className="font-heading text-xl">Add 5% GST to rent</Label>
           <Switch id="gst" checked={gstOn} disabled={busy} onCheckedChange={(v) => void switchGst(v)} />
         </div>
         <p className="text-sm text-muted-foreground">
-          Added after any discount, and never to the deposit. The website shows "+ 18% GST" next to prices while this is on.
+          Added after any discount, and never to the deposit. The website shows "+ 5% GST" next to prices while this is on.
           Riders who have already paid are not affected. Only collect GST if the business has a GST number.
         </p>
       </Card>

@@ -44,7 +44,7 @@ const stages: Stage[] = [
       "Corporate — ₹6,000 a month, for corporate employees with a valid company ID",
       "Gig Rider — ₹7,500 a month, for delivery and gig workers",
       "Unlimited km on both plans",
-      "GST at 18% is added to the rent where it applies, never to the deposit",
+      "GST at 5% is added to the rent where it applies, never to the deposit",
       "Refundable deposit: ₹2,000 (Corporate), ₹3,000 (Gig Rider) — subject to the condition of the vehicle",
     ],
   },

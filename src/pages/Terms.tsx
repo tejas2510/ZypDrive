@@ -55,7 +55,7 @@ const sections = [
           the advance rental for the unused portion is non-refundable, except during the 7-day free trial.
         </li>
         <li>
-          GST at 18% is added to the rental where it applies, and never to the deposit. You see the full amount
+          GST at 5% is added to the rental where it applies, and never to the deposit. You see the full amount
           before you pay.
         </li>
         <li>
