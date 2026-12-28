@@ -1,0 +1,69 @@
+import { rupees } from "@/lib/payments";
+
+export type Rider = {
+  user_id: string;
+  login_email: string;
+  signed_up_at: string;
+  last_sign_in_at: string | null;
+  login_blocked: boolean;
+  kyc_status: string | null;
+  kyc_reason: string | null;
+  work_email: string | null;
+  work_email_status: string | null;
+  reverify_by: string | null;
+  can_pay: boolean;
+  first_paid: boolean;
+  payment_claimed: boolean;
+  started_on: string | null;
+  paid_total: number;
+  payment_blocked: boolean;
+  decision: string | null;
+  decision_reason: string | null;
+  handover_note: string | null;
+  first_month: number | null;
+  first_gst: number | null;
+  later_gst: number | null;
+  first_due: number | null;
+  later_months: number | null;
+  deposit: number | null;
+  coupon_code: string | null;
+  plan: string | null;
+  phone: string | null;
+  emergency_name: string | null;
+  emergency_phone: string | null;
+  documents_status: string;
+};
+
+/** Another account Didit matched to this rider. face_percent is null when the faces were not matched. */
+export type SamePerson = {
+  user_id: string;
+  other_id: string;
+  other_email: string;
+  same_id: boolean;
+  face_percent: number | null;
+  same_device: boolean;
+};
+
+export type Action = {
+  action: string;
+  user_id?: string;
+  domain?: string;
+  value?: string | boolean;
+  type?: string;
+  path?: string;
+  reason?: string;
+};
+
+export const PLAN_NAMES: Record<string, string> = { corporate: "Corporate", gig: "Gig Rider" };
+
+export const price = (r: Rider) => {
+  const first = (r.first_month ?? 0) + (r.first_gst ?? 0);
+  const later = (r.later_months ?? 0) + (r.later_gst ?? 0);
+  return (first === later ? `${rupees(first)} a month` : `${rupees(first)} first month, then ${rupees(later)}`) + (r.later_gst ? " with GST" : "");
+};
+
+export const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+
+// A shared phone alone can be a family or a friend.
+export const isSamePerson = (m: SamePerson) => m.same_id || m.face_percent !== null;
