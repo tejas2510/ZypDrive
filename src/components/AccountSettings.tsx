@@ -32,8 +32,11 @@ export default function AccountSettings({ user }: { user: User }) {
     e.preventDefault();
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: next, ...(hasPassword && { current_password: current }) });
-    if (error) fail(PASSWORD_PROBLEM[error.code ?? ""] ?? "Please use at least 8 characters, or try again in a minute.");
-    else {
+    if (error) {
+      // They joined with Google and set a password later, which the account itself does not show.
+      if (error.code === "current_password_required") setHasPassword(true);
+      fail(PASSWORD_PROBLEM[error.code ?? ""] ?? "Please use at least 8 characters, or try again in a minute.");
+    } else {
       // Anyone else signed in to this account is signed out.
       await supabase.auth.signOut({ scope: "others" });
       toast({ title: "Password changed", description: "We signed you out on your other devices." });

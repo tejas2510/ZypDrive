@@ -30,8 +30,8 @@ type Mode = "signin" | "signup" | "otp" | "forgot";
 /** Turn backend auth errors into something a rider can act on. */
 function friendly(message: string): string {
   const m = message.toLowerCase();
-  if (m.includes("invalid login credentials")) return "That email and password don't match. Try again, or reset your password.";
-  if (m.includes("already registered") || m.includes("already been registered")) return "You already have an account with this email. Please sign in instead.";
+  if (m.includes("invalid login credentials")) return "That email and password don't match. If you joined with Google, tap 'Continue with Google'. Or reset your password.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "You already have an account with this email. Tap 'Continue with Google' if you joined that way, or sign in with your password.";
   if (m.includes("token has expired") || m.includes("expired")) return "That code is wrong or too old. Check the newest email, or tap 'Send a new code'.";
   if (m.includes("invalid token") || m.includes("otp")) return "That code doesn't look right. Please check the email and retype it.";
   if (m.includes("captcha")) return "We couldn't check that you're not a robot. Please refresh the page and try again.";
