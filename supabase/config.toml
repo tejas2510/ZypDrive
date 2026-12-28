@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.contact]
 verify_jwt = false
+
+[functions.rent-reminders]
+verify_jwt = false

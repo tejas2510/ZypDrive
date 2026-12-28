@@ -26,3 +26,10 @@ export function savePdf({ name, pdf }: { name: string; pdf: string }) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** "5 days late", "due today" or "due in 3 days". */
+export const dueText = (daysLate: number) => {
+  const n = Math.abs(daysLate);
+  const days = n === 1 ? "1 day" : `${n} days`;
+  return daysLate > 0 ? `${days} late` : daysLate === 0 ? "due today" : `due in ${days}`;
+};

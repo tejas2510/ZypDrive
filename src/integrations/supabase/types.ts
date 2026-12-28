@@ -453,10 +453,12 @@ export type Database = {
           can_pay: boolean
           claim_problem: string | null
           coupon_code: string | null
+          days_late: number | null
           decision: string | null
           decision_reason: string | null
           deposit: number | null
           documents_status: string
+          ended_on: string | null
           first_due: number | null
           first_gst: number | null
           first_month: number | null
@@ -466,10 +468,12 @@ export type Database = {
           later_gst: number | null
           later_months: number | null
           monthly_price: number | null
+          next_due: string | null
           paid_total: number
           payment_blocked: boolean
           payment_claimed: boolean
           plan: string | null
+          rent_due: number | null
           started_on: string | null
           work_email_status: string | null
         }[]

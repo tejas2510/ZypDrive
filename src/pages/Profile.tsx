@@ -13,14 +13,13 @@ import HandoverCard from "@/components/HandoverCard";
 import InvoicesCard from "@/components/InvoicesCard";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
+import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import WorkEmailCard from "@/components/WorkEmailCard";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
-
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -78,8 +77,6 @@ export default function Profile() {
   const step = progress && currentStep(progress);
   const position = progress && stepPosition(progress);
   const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
-  // The delivery message goes away a week after the start date, by when the scooter has been handed over.
-  const delivering = !progress?.started_on || Date.now() - Date.parse(progress.started_on) < 7 * 86_400_000;
   const emailExpired = step === "done" && progress?.work_email_status === "expired";
 
   return (
@@ -126,12 +123,13 @@ export default function Profile() {
           </Notice>
         )}
         {step === "done" && !emailExpired && (
-          <Notice title={delivering ? "Congratulations! You're all set" : "You're all set"}>
-            {delivering && <p>We will contact you soon to arrange your scooter delivery.</p>}
-            {progress?.started_on && (
-              <p className="text-muted-foreground">
-                Your subscription {progress.started_on > today() ? "starts" : "started"} on {day(progress.started_on)}.
-              </p>
+          <Notice title={progress?.ended_on ? "You have returned your scooter" : progress?.started_on ? "You're all set" : "Congratulations! You're approved"}>
+            {progress?.ended_on ? (
+              <p className="text-muted-foreground">Thank you for riding with Zypdrive.</p>
+            ) : progress?.started_on ? (
+              <p className="text-muted-foreground">Your scooter was delivered on {day(progress.started_on)}. Rent is due on the same day every month.</p>
+            ) : (
+              <p>We will contact you soon to arrange your scooter delivery. Your month starts on the day you get it.</p>
             )}
             <p className="text-muted-foreground">
               Need help with your scooter? Call{" "}
@@ -139,6 +137,7 @@ export default function Profile() {
             </p>
           </Notice>
         )}
+        {step === "done" && progress && <RentCard progress={progress} onChange={loadProgress} />}
         {step === "rejected" && progress && (
           <Notice title="We couldn't approve your application">
             {progress.decision_reason && <p className="whitespace-pre-wrap break-words">{progress.decision_reason}</p>}

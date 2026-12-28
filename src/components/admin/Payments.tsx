@@ -18,11 +18,13 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Money the team collected or returned itself. `due` is the first payment for this rider, or null before they pick a plan. */
-export default function Payments({ userId, due, paid, firstPaid, onChange }: {
+export default function Payments({ userId, due, paid, firstPaid, rent, onChange }: {
   userId: string;
   due: number | null;
   paid: number;
   firstPaid: boolean;
+  /** The next rent, in words. */
+  rent?: string;
   onChange: () => Promise<void>;
 }) {
   const [lines, setLines] = useState<Line[]>();
@@ -114,7 +116,7 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
         <div className="font-medium">Payments</div>
         <p className="text-muted-foreground">
           {paid > 0 ? `${rupees(paid)} received in total. ` : "Nothing received yet. "}
-          {firstPaid ? "First payment done." : due !== null && `First payment due: ${rupees(due - paid)}.`}
+          {firstPaid ? rent ?? "First payment done." : due !== null && `First payment due: ${rupees(due - paid)}.`}
         </p>
       </div>
 

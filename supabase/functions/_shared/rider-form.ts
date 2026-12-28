@@ -30,7 +30,16 @@ export async function riderForm(
       return { status: 400, error: "Your emergency contact needs a different phone number from yours." };
     }
 
-    const { data: before } = await db.from("rider_details").select("plan").eq("user_id", rider.id).maybeSingle();
+    const [{ data: before }, { data: rent, error: rentError }] = await Promise.all([
+      db.from("rider_details").select("plan").eq("user_id", rider.id).maybeSingle(),
+      db.from("rider_payments").select("started_on, ended_on").eq("user_id", rider.id).maybeSingle(),
+    ]);
+    if (rentError) throw rentError;
+    // With a scooter, changing plan changes the rent, so only the team can do it.
+    const riding = !!rent?.started_on && !rent.ended_on;
+    if (riding && alertTeam && before && before.plan !== body.plan) {
+      return { status: 400, error: "You already have a scooter. To change your plan, call us on +91 91087 21342." };
+    }
     const { error } = await db.from("rider_details").upsert(
       {
         user_id: rider.id,
@@ -44,7 +53,7 @@ export async function riderForm(
       { onConflict: "user_id" },
     );
     if (error) throw error;
-    if (before && before.plan !== body.plan) {
+    if (before && before.plan !== body.plan && !riding) {
       // A different plan needs different checks, so an approval is cleared. A rejection stays.
       const { error: decisionError } = await db
         .from("rider_payments")

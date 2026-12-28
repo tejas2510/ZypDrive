@@ -15,6 +15,13 @@ export type Rider = {
   first_paid: boolean;
   payment_claimed: boolean;
   started_on: string | null;
+  /** From here to reminded_at: only for riders who have, or had, a scooter. */
+  ended_on?: string | null;
+  next_due?: string | null;
+  days_late?: number | null;
+  rent_due?: number;
+  monthly?: number;
+  reminded_at?: string | null;
   paid_total: number;
   payment_blocked: boolean;
   decision: string | null;

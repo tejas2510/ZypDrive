@@ -21,6 +21,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import Rents, { type RentSettings } from "@/components/admin/Rents";
+import { dueText, rupees } from "@/lib/payments";
 import { riderStatus } from "@/lib/riderStatus";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,7 +38,8 @@ type Overview = {
   same_person: SamePerson[];
   invoices: InvoiceLine[];
   coupons: Coupon[];
-  payment_settings: PaymentDetails | null;
+  payment_settings: (PaymentDetails & RentSettings) | null;
+  rents: Pick<Rider, "user_id" | "ended_on" | "next_due" | "days_late" | "rent_due" | "monthly" | "reminded_at">[];
   companies: { domain: string; status: string; created_at: string }[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
@@ -141,7 +144,9 @@ export default function Admin() {
 
   const load = useCallback(async () => {
     try {
-      setData(await call<Overview>({ action: "overview" }));
+      const next = await call<Overview>({ action: "overview" });
+      const rents = new Map(next.rents.map((r) => [r.user_id, r]));
+      setData({ ...next, riders: next.riders.map((r) => ({ ...r, ...rents.get(r.user_id) })) });
       setGate(undefined);
     } catch (e) {
       setGate((e as Error).message);
@@ -185,6 +190,7 @@ export default function Admin() {
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
   const pay = data.payment_settings;
+  const late = data.rents.filter((r) => (r.days_late ?? 0) > 0).length;
   const used: Record<string, number> = {};
   for (const r of data.riders) if (r.coupon_code) used[r.coupon_code] = (used[r.coupon_code] ?? 0) + 1;
 
@@ -211,6 +217,7 @@ export default function Admin() {
       <Tabs defaultValue="riders">
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="riders">Riders ({data.riders.length}{data.riders.some(waiting) && `, ${data.riders.filter(waiting).length} to check`})</TabsTrigger>
+          <TabsTrigger value="rent">Rent{late > 0 && ` (${late} late)`}</TabsTrigger>
           <TabsTrigger value="companies">Companies{pending > 0 && ` (${pending} to check)`}</TabsTrigger>
           <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
           <TabsTrigger value="invoices">Invoices ({data.invoices.length})</TabsTrigger>
@@ -259,7 +266,7 @@ export default function Admin() {
                     {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
                   </TableCell>
                   <TableCell>
-                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.first_paid ? "Paid" : r.payment_claimed ? "Confirm payment" : r.can_pay ? "Ready to pay" : "Not ready"}
+                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? <span className="text-destructive">{`${rupees(r.rent_due)} ${dueText(r.days_late!)}`}</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}
                     {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{when(r.last_sign_in_at)}</TableCell>
@@ -268,6 +275,11 @@ export default function Admin() {
               ))}
             </TableBody>
           </Table>
+        </TabsContent>
+
+        <TabsContent value="rent">
+          {/* The server lists the latest payers first. */}
+          <Rents riders={data.rents.flatMap((t) => data.riders.find((r) => r.user_id === t.user_id) ?? [])} settings={pay} open={setOpenId} onChange={load} />
         </TabsContent>
 
         <TabsContent value="companies">

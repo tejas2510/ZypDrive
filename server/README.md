@@ -7,6 +7,7 @@ Runs in `/opt/zypdrive` on the Oracle server, next to ZypTrack. `https://api.zyp
 |---|---|
 | `compose.override.yml` | Our changes to Supabase's official `docker-compose.yml` |
 | `deploy.sh` | Every 2 minutes: applies new files in `supabase/migrations` and updates the functions when `main` changes |
+| `rent-reminders.sh` | Five times a day, 9 am to 5 pm India time: emails riders whose rent is due or late, once for each step set in /admin |
 | `backup.sh` | Weekly backup (Monday 2 am India time) to `/opt/zypdrive/backups` (14 days) and the private Oracle bucket `zypdrive-backups` (30 days) |
 | `zypdrive-traffic-cap.service` | Limits outgoing traffic to 28 Mbit/s, so the free 10 TB a month cannot be passed |
 | `set-keys.sh` | Asks for the Resend and Didit keys and stores them on the server |

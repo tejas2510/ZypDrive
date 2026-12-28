@@ -244,6 +244,82 @@ BEGIN
     DELETE FROM public.payment_settings;
   END;
 
+  -- monthly rent: reminder days, the default and a custom set
+  ASSERT (SELECT array_agg(public.rent_step(d, '{-3,0,2,5,9,14}', 7) ORDER BY d) FROM unnest('{-4,-3,-1,0,1,2,4,5,8,9,13,14,20,21,27,28}'::int[]) d)
+    = '{NULL,-3,-3,0,0,2,2,5,5,9,9,14,14,21,21,28}'::int[], 'reminder steps';
+  ASSERT public.rent_step(40, '{0,3}', 0) = 3 AND public.rent_step(-1, '{0,3}', 7) IS NULL AND public.rent_step(13, '{0,3}', 5) = 13, 'custom steps';
+  DECLARE v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date; v_start date; t public.rents; x uuid;
+  BEGIN
+    DELETE FROM public.rent_reminders; DELETE FROM public.invoices; DELETE FROM public.payments WHERE user_id = b; DELETE FROM public.payment_claims WHERE user_id = b;
+    UPDATE public.rider_payments SET coupon_code = NULL, blocked = false, decision = 'approved', started_on = NULL, ended_on = NULL WHERE user_id = b;
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 10875, 'first', 'cash', v_today, 't');
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rents WHERE user_id = b), 'no rent before delivery';
+
+    UPDATE public.rider_payments SET started_on = v_today WHERE user_id = b;
+    SELECT * INTO t FROM public.rents WHERE user_id = b;
+    ASSERT (t.next_due, t.rent_due) = ((v_today + interval '1 month')::date, 7875), 'the first month is already paid';
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'too early to remind';
+
+    -- two due dates have passed
+    v_start := (v_today - interval '2 months')::date - 6;
+    UPDATE public.rider_payments SET started_on = v_start WHERE user_id = b;
+    SELECT * INTO t FROM public.rents WHERE user_id = b;
+    ASSERT (t.next_due, t.rent_due, t.days_late) = ((v_start + interval '1 month')::date, 15750, v_today - (v_start + interval '1 month')::date), 'owes two months, late since the first';
+    ASSERT (SELECT step = public.rent_step(t.days_late, '{-3,0,2,5,9,14}', 7) AND rent_due = 15750 FROM public.rent_reminders_due() WHERE user_id = b), 'reminded';
+    INSERT INTO public.rent_reminders (user_id, due_on, step) SELECT user_id, next_due, step FROM public.rent_reminders_due() WHERE user_id = b;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'the same step only once';
+
+    DELETE FROM public.rent_reminders;
+    PERFORM public.note_rent_reminder(b), public.note_rent_reminder(b);
+    ASSERT (SELECT count(*) = 1 FROM public.rent_reminders WHERE user_id = b) AND NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'one sent by hand replaces the automatic one';
+    UPDATE public.rent_reminders SET step = -1000;
+    ASSERT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'an early one by hand does not stop the automatic ones';
+
+    -- paying through the site
+    ASSERT public.claim_payment(b, 'upi', '612345678901') = 'ok', 'can pay rent';
+    ASSERT (SELECT purpose = 'rent' AND amount = 15750 FROM public.payment_claims WHERE user_id = b AND status = 'pending'), 'the claim is for all rent owed';
+    DELETE FROM public.rent_reminders;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'not reminded while we check a payment';
+    SELECT id INTO x FROM public.payment_claims WHERE user_id = b AND status = 'pending';
+    ASSERT public.confirm_claim(x, b, 7875, 't') = 'ok', 'team confirms one month';
+    SELECT * INTO t FROM public.rents WHERE user_id = b;
+    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '2 months')::date, 7875) AND t.days_late > 0, 'one month left, late since the second';
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 4000, 'rent', 'cash', v_today, 't');
+    ASSERT (SELECT rent_due = 3875 AND next_due = t.next_due FROM public.rents WHERE user_id = b), 'part payment';
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 3875, 'rent', 'cash', v_today, 't');
+    SELECT * INTO t FROM public.rents WHERE user_id = b;
+    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '3 months')::date, 7875) AND t.days_late < 0, 'up to date';
+    UPDATE public.payment_settings SET gst_on = false; INSERT INTO public.payment_settings (only_row, gst_on) VALUES (true, false) ON CONFLICT (only_row) DO UPDATE SET gst_on = false;
+    ASSERT (SELECT (next_due, rent_due) = (t.next_due, 7500) FROM public.rents WHERE user_id = b), 'a price change keeps paid months paid';
+    UPDATE public.payment_settings SET gst_on = true;
+
+    -- switched off, on hold, returned
+    UPDATE public.rider_payments SET started_on = v_start - 60 WHERE user_id = b;
+    ASSERT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'late again';
+    UPDATE public.payment_settings SET rent_reminders_on = false;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due()), 'switched off';
+    UPDATE public.payment_settings SET rent_reminders_on = true;
+    UPDATE public.rider_payments SET blocked = true WHERE user_id = b;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b) AND public.claim_payment(b, 'upi', '612345678902') = 'not_ready', 'on hold';
+    UPDATE public.rider_payments SET blocked = false, started_on = v_start, ended_on = (v_start + interval '3 months')::date WHERE user_id = b;
+    ASSERT (SELECT next_due IS NULL AND rent_due = 0 AND days_late IS NULL FROM public.rents WHERE user_id = b), 'returned on a due date: no new month';
+    UPDATE public.payments SET removed_at = now() WHERE user_id = b AND amount = 3875;
+    ASSERT (SELECT rent_due = 3875 AND days_late > 0 FROM public.rents WHERE user_id = b), 'still owes what was unpaid when it came back';
+    UPDATE public.rider_payments SET ended_on = (v_start + interval '2 months')::date WHERE user_id = b;
+    ASSERT (SELECT rent_due = 0 FROM public.rents WHERE user_id = b), 'nothing for due dates after the return';
+
+    -- the 31st: each month counts from the delivery date
+    UPDATE public.payments SET removed_at = now() WHERE user_id = b AND purpose = 'rent' AND removed_at IS NULL;
+    UPDATE public.rider_payments SET started_on = '2026-01-31', ended_on = NULL WHERE user_id = b;
+    ASSERT (SELECT next_due = '2026-02-28' FROM public.rents WHERE user_id = b), 'end of February';
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', v_today, 't');
+    ASSERT (SELECT next_due = '2026-03-31' FROM public.rents WHERE user_id = b), 'back to the 31st';
+    PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+    ASSERT (SELECT next_due = '2026-03-31' AND rent_due > 0 AND days_late > 0 FROM public.my_progress()), 'the rider sees it';
+    PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+    DELETE FROM public.payment_settings;
+  END;
+
   -- deleting an account: a has nothing left but one payment line, b has payments
   ASSERT NOT public.can_delete_account(b), 'money was involved';
   ASSERT NOT public.can_delete_account(a), 'one payment is enough to keep the record';
@@ -318,6 +394,11 @@ BEGIN
     AND NOT has_table_privilege('authenticated', 'public.invoices', 'SELECT')
     AND NOT has_table_privilege('service_role', 'public.invoices', 'UPDATE')
     AND NOT has_function_privilege('authenticated', 'public.issue_invoice(uuid)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.rents', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.rent_reminders', 'SELECT')
+    AND NOT has_function_privilege('authenticated', 'public.admin_rents()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.rent_reminders_due()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.note_rent_reminder(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_invoices()', 'EXECUTE')
     AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
     AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')

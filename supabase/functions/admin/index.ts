@@ -3,10 +3,12 @@ import {
   claimRejectedEmail,
   DECISION_EMAILS,
   decisionEmail,
+  deliveredEmail,
   DOCUMENT_NAMES,
   documentRejectedEmail,
   payDetailsChangedEmail,
   receipt,
+  rentEmail,
   sendEmail,
   SITE,
   TEAM_EMAIL,
@@ -123,13 +125,14 @@ Deno.serve(async (req) => {
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
-        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on, business_name, business_address, gstin, sac").maybeSingle(),
+        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on, business_name, business_address, gstin, sac, rent_reminders_on, rent_steps, rent_repeat").maybeSingle(),
         db.rpc("admin_same_person"),
         db.from("invoices").select("id, number, issued_on, taxable, half_gst, buyer, cancelled_at").order("created_at", { ascending: false }).limit(1000),
+        db.rpc("admin_rents"),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines, coupons, payment_settings, same_person, invoices] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, invoices, didit_balance: await balance });
+      const [riders, companies, messages, logLines, coupons, payment_settings, same_person, invoices, rents] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance });
     }
 
     if (action === "set_company") {
@@ -191,6 +194,22 @@ Deno.serve(async (req) => {
       await log(action, undefined, String(value));
       const file = await findInvoice(db, String(value));
       return file ? json(file) : json({ error: "Invoice not found." }, 404);
+    }
+
+    if (action === "save_reminders") {
+      const steps = settings?.rent_steps;
+      const repeat = settings?.rent_repeat;
+      const whole = (n: unknown, low: number, high: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
+      if (typeof settings?.rent_reminders_on !== "boolean" || !Array.isArray(steps) || !steps.length || steps.length > 20 || !steps.every((n) => whole(n, -20, 60)) || !whole(repeat, 0, 60)) {
+        return json({ error: "Please check the days. Use whole numbers: up to 20 days before, and up to 60 days after." }, 400);
+      }
+      const rent_steps = [...new Set(steps as number[])].sort((a, b) => a - b);
+      await log(action, settings.rent_reminders_on ? "on" : "off", `${rent_steps.join(", ")}, then every ${repeat}`);
+      const { error } = await db
+        .from("payment_settings")
+        .upsert({ only_row: true, rent_reminders_on: settings.rent_reminders_on, rent_steps, rent_repeat: repeat }, { onConflict: "only_row" });
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     if (action === "save_business") {
@@ -434,10 +453,63 @@ Deno.serve(async (req) => {
         ).catch((e) => console.error("claim email failed", e));
         return json({ ok: true });
       }
-      case "set_started_on": {
-        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return json({ error: "Please check the date." }, 400);
+      // The scooter was handed over. Rent is due on this day of every month.
+      case "set_delivered": {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "2020-01-01" || value > today) {
+          return json({ error: "Please check the date. It cannot be in the future." }, 400);
+        }
+        const { data: before, error } = await db.from("rider_payments").select("decision, started_on, ended_on").eq("user_id", rider.id).maybeSingle();
+        if (error) throw error;
+        if (before?.decision !== "approved") return json({ error: "Approve this rider first." }, 400);
+        if (before.ended_on && value > before.ended_on) return json({ error: "That is after the day the scooter was returned." }, 400);
         await log(action, rider.email, value);
         await saveRider({ started_on: value });
+        // Only the first time. A corrected date is not news to the rider.
+        if (before.started_on) return json({ ok: true, emailed: null });
+        const { data: rents, error: rentError } = await db.rpc("admin_rents").eq("user_id", rider.id);
+        if (rentError) throw rentError;
+        const rent = rents[0];
+        const emailed = await sendEmail(
+          rider.email!,
+          "Your Zypdrive scooter is with you",
+          `Enjoy the ride! Your first month started on ${value} and is already paid.\n\nNext rent: ₹${rent.rent_due.toLocaleString("en-IN")}, due on ${rent.next_due}, then on the same day every month.\n\n${SITE}/profile`,
+          deliveredEmail(value, rent.rent_due, rent.next_due),
+        ).then(() => true, (e) => {
+          console.error("delivered email failed", e);
+          return false;
+        });
+        return json({ ok: true, emailed });
+      }
+      case "remind_rent": {
+        const { data: rents, error } = await db.rpc("admin_rents").eq("user_id", rider.id);
+        if (error) throw error;
+        const rent = rents[0];
+        if (!rent?.rent_due) return json({ error: "This rider owes no rent." }, 400);
+        if (rent.payment_claimed) return json({ error: "This rider says they paid. Check your bank first." }, 400);
+        await log(action, rider.email, `₹${rent.rent_due}`);
+        const mail = rentEmail(rent.rent_due, rent.next_due, rent.days_late);
+        try {
+          await sendEmail(rider.email!, mail.subject, mail.text, mail.html);
+        } catch (e) {
+          console.error("rent reminder failed", e);
+          return json({ error: "The email did not go out. Please try again in a minute." }, 502);
+        }
+        const { error: noteError } = await db.rpc("note_rent_reminder", { p_user_id: rider.id });
+        if (noteError) throw noteError;
+        return json({ ok: true });
+      }
+      // The rider gave the scooter back, so no more rent. null undoes a mistake.
+      case "set_returned": {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        const { data: before, error } = await db.from("rider_payments").select("started_on").eq("user_id", rider.id).maybeSingle();
+        if (error) throw error;
+        if (!before?.started_on) return json({ error: "This rider does not have a scooter yet." }, 400);
+        if (value !== null && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < before.started_on || value > today)) {
+          return json({ error: "Please check the date. It must be after the delivery, and not in the future." }, 400);
+        }
+        await log(action, rider.email, value ?? "not returned");
+        await saveRider({ ended_on: value });
         return json({ ok: true });
       }
       // Money the team collected or returned itself, by UPI, bank transfer or cash.
@@ -532,18 +604,14 @@ Deno.serve(async (req) => {
       case "set_decision": {
         const why = String(reason ?? "").trim();
         if (!DECISION_EMAILS[value] || (value === "rejected" && !why) || why.length > 2000) return json({ error: "bad_request" }, 400);
+        if (value === "rejected") {
+          const { data: now, error } = await db.from("rider_payments").select("started_on, ended_on").eq("user_id", rider.id).maybeSingle();
+          if (error) throw error;
+          if (now?.started_on && !now.ended_on) return json({ error: "This rider has a scooter. Mark it as returned first." }, 400);
+        }
         await log(action, rider.email, `${value}${value === "rejected" ? ` (${why})` : ""}`);
         const note = value === "rejected" ? why : null;
-        // Approving starts the subscription today. Approving again, after a change of plan, keeps the first date.
-        const { data: before, error: beforeError } = await db
-          .from("rider_payments")
-          .select("started_on")
-          .eq("user_id", rider.id)
-          .maybeSingle();
-        if (beforeError) throw beforeError;
-        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-        const started_on = value === "approved" ? before?.started_on ?? today : null;
-        await saveRider({ decision: value, decision_reason: note, started_on });
+        await saveRider({ decision: value, decision_reason: note });
         // Already saved, so a failed email must not fail the request.
         const { subject, intro } = DECISION_EMAILS[value];
         const items: [string, string][] = [];
@@ -553,7 +621,7 @@ Deno.serve(async (req) => {
           const r = rows[0];
           if (r.plan) items.push(["Plan", r.plan === "gig" ? "Gig Rider" : "Corporate"]);
           items.push(["Payment received", `₹${r.paid_total.toLocaleString("en-IN")}`]);
-          items.push(["Subscription starts", started_on!.split("-").reverse().join("-")]);
+          items.push(["Your month starts", "The day you get your scooter"]);
           if (r.later_months !== null) {
             const half = (r.later_gst / 2).toLocaleString("en-IN", { minimumFractionDigits: r.later_gst % 2 ? 2 : 0 });
             const tax = r.later_gst ? `, including ₹${half} CGST and ₹${half} SGST` : "";

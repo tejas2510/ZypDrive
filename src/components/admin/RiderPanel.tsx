@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronRight, Circle, Clock, X } from "lucide-react";
 import { call } from "@/components/admin/api";
+import Delivery from "@/components/admin/Delivery";
 import Handover from "@/components/admin/Handover";
 import Payments from "@/components/admin/Payments";
 import RiderFiles from "@/components/admin/RiderFiles";
@@ -17,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { rupees } from "@/lib/payments";
+import { dueText, rupees } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { isSamePerson, PLAN_NAMES, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 
@@ -95,6 +96,16 @@ function checklist(r: Rider): Item[] {
           ? { state: "bad" as const, note: "On hold" }
           : { state: "rider" as const, note: r.can_pay ? `${rupees(due)} due` : "Can pay after the steps above" }),
   });
+  if (r.started_on && (r.next_due || r.payment_claimed)) {
+    const late = r.days_late ?? 0;
+    items.push({
+      title: "Monthly rent",
+      tab: "payments",
+      ...(r.payment_claimed
+        ? { state: "you" as const, note: "The rider says they paid. Check your bank" }
+        : { state: late > 0 ? ("bad" as const) : ("rider" as const), note: `${rupees(r.rent_due ?? 0)} ${dueText(late)}` }),
+    });
+  }
   return items;
 }
 
@@ -269,22 +280,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             ) : !complete && rider.decision !== "approved" && (
               <p className="text-muted-foreground">You can approve once everything above is green.</p>
             )}
-            {rider.decision === "approved" && (
-              <div className="space-y-2">
-                <Label htmlFor="started-on">Subscription starts on</Label>
-                <Input
-                  id="started-on"
-                  type="date"
-                  className="w-44"
-                  key={rider.started_on}
-                  defaultValue={rider.started_on ?? ""}
-                  onBlur={(e) => {
-                    const value = e.target.value;
-                    if (value && value !== rider.started_on) void run({ action: "set_started_on", user_id: rider.user_id, value }, "Start date changed");
-                  }}
-                />
-              </div>
-            )}
+            {rider.decision === "approved" && <Delivery key={rider.started_on} rider={rider} run={run} load={load} />}
             {refusing ? (
               <form
                 className="space-y-2"
@@ -314,7 +310,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                 {rider.decision !== "approved" && (
                   <Button variant="hero" disabled={!complete} onClick={() => void decide("approved")}>Approve and email rider</Button>
                 )}
-                {rider.decision !== "rejected" && (
+                {rider.decision !== "rejected" && !rider.started_on && (
                   <Button variant="outline" onClick={() => { setWhy(""); setRejecting(undefined); setRefusing(true); }}>Reject rider</Button>
                 )}
               </div>
@@ -439,7 +435,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
         </TabsContent>
 
         <TabsContent forceMount value="payments" className={pane}>
-          <Payments userId={rider.user_id} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} onChange={load} />
+          <Payments userId={rider.user_id} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} rent={rider.next_due ? `Rent of ${rupees(rider.rent_due ?? 0)} is ${dueText(rider.days_late ?? 0)}.` : undefined} onChange={load} />
           <div className="flex items-center justify-between gap-4 border-t pt-5">
             <Label htmlFor="block-payment" className="leading-5">Stop this rider from paying</Label>
             <Switch

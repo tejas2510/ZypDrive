@@ -260,6 +260,70 @@ export function receipt(p: PaymentLine, invoice = false): { subject: string; tex
   };
 }
 
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const shortDay = (iso: string) => iso.split("-").reverse().join("-");
+const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+
+/** A rider's monthly rent. `daysLate` is below 0 before the due date. */
+export function rentEmail(amount: number, dueOn: string, daysLate: number): { subject: string; text: string; html: string } {
+  const subject = daysLate > 0
+    ? `Your Zypdrive rent is ${days(daysLate)} late`
+    : daysLate === 0
+      ? "Your Zypdrive rent is due today"
+      : `Your Zypdrive rent is due in ${days(-daysLate)}`;
+  const intro = daysLate > 0 ? "We have not received your scooter rent yet. Please pay it now." : "It's time to pay your scooter rent for the next month.";
+  const paid = "Already paid? Open your profile and send us the payment ID, or reply to this email.";
+  return {
+    subject,
+    text: `${subject}.\n\n${intro}\n\nAmount: ${rupees(amount)}\nDue on: ${shortDay(dueOn)}\n\nPay here: ${SITE}/profile\n\n${paid}`,
+    html: layout(
+      `${rupees(amount)}, due on ${shortDay(dueOn)}.`,
+      subject,
+      paragraph(intro) + facts([["Amount", rupees(amount)], ["Due on", shortDay(dueOn)]]) + button(`${SITE}/profile`, "Pay my rent") +
+        `<p style="margin:24px 0 0;${FONT}font-size:14px;line-height:21px;color:${MUTED};">${paid}</p>`,
+      "You got this because you rent a scooter from Zypdrive. Trouble paying? Reply to this email and we will help.",
+    ),
+  };
+}
+
+type TeamRent = { login_email: string; rent_due: number; next_due: string; days_late: number; payment_claimed: boolean };
+
+/** One list for the team: who is late, and who is due in the next few days. */
+export function teamRentEmail(rents: TeamRent[]): { subject: string; text: string; html: string } {
+  const late = rents.filter((r) => r.days_late > 0);
+  const soon = rents.filter((r) => r.days_late <= 0);
+  const owed = late.reduce((sum, r) => sum + r.rent_due, 0);
+  const subject = late.length
+    ? `Rent: ${late.length} late, ${rupees(owed)} owed`
+    : `Rent: ${soon.length} due soon`;
+  const line = (r: TeamRent) =>
+    `${rupees(r.rent_due)}, ${r.payment_claimed ? "says they paid, check your bank" : r.days_late > 0 ? `${days(r.days_late)} late` : r.days_late === 0 ? "due today" : `due ${shortDay(r.next_due)}`}`;
+  const list = (title: string, items: TeamRent[]) =>
+    items.length ? paragraph(`<strong>${title}</strong>`) + facts(items.map((r) => [escapeHtml(r.login_email), line(r)])) : "";
+  return {
+    subject,
+    text: `${rents.map((r) => `${r.login_email}: ${line(r)}`).join("\n")}\n\n${SITE}/admin`,
+    html: layout(
+      subject,
+      subject,
+      list("Late", late) + list("Due soon", soon) + button(`${SITE}/admin`, "Open admin"),
+      "Internal alert for the Zypdrive team. Riders were emailed too.",
+    ),
+  };
+}
+
+export function deliveredEmail(startedOn: string, rent: number, nextDue: string): string {
+  return layout(
+    `Your first month started on ${shortDay(startedOn)}.`,
+    "Your scooter is with you",
+    paragraph("Enjoy the ride! Your subscription has started, and your first month is already paid.") +
+      facts([["Started on", shortDay(startedOn)], ["Next rent", rupees(rent)], ["Due on", shortDay(nextDue)]]) +
+      paragraph("Rent is due on the same day every month. We will remind you by email.") +
+      button(`${SITE}/profile`, "Open my account"),
+    "You got this because we handed you a Zypdrive scooter. Questions? Just reply to this email.",
+  );
+}
+
 /** Tells the team a rider says they have paid. */
 export function claimEmail(loginEmail: string, amount: number, method: string, reference: string): string {
   return layout(
