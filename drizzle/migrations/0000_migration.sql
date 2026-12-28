@@ -1,1 +1,0 @@
-ALTER TABLE public.kyc_verifications ADD COLUMN IF NOT EXISTS reason text;

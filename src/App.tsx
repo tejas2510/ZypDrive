@@ -21,7 +21,6 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Kyc = lazy(() => import("./pages/Kyc"));
 const Admin = lazy(() => import("./pages/Admin"));
-const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 
 const ScrollToHash = () => {
   const { pathname, hash } = useLocation();
@@ -69,7 +68,6 @@ const App = () => (
           <Route path="/profile" element={<Profile />} />
           <Route path="/kyc" element={<Kyc />} />
           <Route path="/admin" element={<Admin />} />
-          <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
