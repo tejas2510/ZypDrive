@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,7 +52,7 @@ export default function InvoicesCard() {
               </TableCell>
               <TableCell className="text-right tabular-nums">{rupees(i.total)}</TableCell>
               <TableCell className="px-0 text-right">
-                <Button variant="outline" size="icon" aria-label={`Download invoice ${i.number}`} disabled={busy === i.id} onClick={() => void download(i.id)}>
+                <Button variant="outline" size="icon" aria-label={t("Download invoice {number}", { number: i.number })} disabled={busy === i.id} onClick={() => void download(i.id)}>
                   <Download aria-hidden />
                 </Button>
               </TableCell>

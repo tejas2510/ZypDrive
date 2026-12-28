@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -22,9 +23,9 @@ export default function PaymentsCard() {
       <ul className="space-y-3">
         {payments.map((p) => (
           <li key={p.id}>
-            <div className="font-medium">{p.is_refund ? `We refunded you ${rupees(p.amount)}` : `${rupees(p.amount)} received`}</div>
+            <div className="font-medium">{t(p.is_refund ? "We refunded you {amount}" : "{amount} received", { amount: rupees(p.amount) })}</div>
             <div className="break-all text-sm text-muted-foreground">
-              {[PURPOSES[p.purpose], METHODS[p.method], p.reference, day(p.paid_on)].filter(Boolean).join(" · ")}
+              {[t(PURPOSES[p.purpose]), t(METHODS[p.method]), p.reference, day(p.paid_on)].filter(Boolean).join(" · ")}
             </div>
           </li>
         ))}

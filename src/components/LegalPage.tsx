@@ -1,3 +1,4 @@
+import { lang } from "@/i18n";
 import type { ReactNode } from "react";
 import { ScrollText } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
@@ -25,6 +26,9 @@ export default function LegalPage({ title, intro, sections, children }: Props) {
           <h1 className="mt-4 font-heading text-3xl md:text-5xl">{title}</h1>
           <p className="mt-3 text-sm md:text-base text-muted-foreground max-w-2xl mx-auto">{intro}</p>
           <p className="mt-2 text-xs text-muted-foreground">Last updated: December 2026</p>
+          {lang() !== "en" && (
+            <p className="mx-auto mt-4 max-w-2xl rounded-md bg-warning/10 p-3 text-sm">This page is in English, because that is the version that counts legally. Need help with it? Call us on +91 91087 21342.</p>
+          )}
         </div>
       </section>
 

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
+import LanguagePicker from "@/components/LanguagePicker";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useSession } from "@/hooks/useSession";
 
@@ -66,6 +67,7 @@ const Navbar = () => {
         </div>
 
         <div className="hidden md:flex items-center gap-3">
+          <LanguagePicker />
           <ThemeToggle />
           <Link
             to={user ? "/profile" : "/login"}
@@ -80,7 +82,7 @@ const Navbar = () => {
 
         {/* Mobile */}
         <div className="flex items-center gap-2 md:hidden">
-          <ThemeToggle />
+          <LanguagePicker />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Open menu">
@@ -106,6 +108,7 @@ const Navbar = () => {
               >
                 {user ? "My account" : "Sign in"}
               </Link>
+              <div className="px-3 py-3"><ThemeToggle /></div>
               <Button asChild variant="hero" size="lg" className="mt-4">
                 <Link to="/#contact" onClick={() => setOpen(false)}>
                   Start subscription

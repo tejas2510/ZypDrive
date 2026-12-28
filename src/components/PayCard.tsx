@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Progress } from "@/lib/riderSteps";
@@ -66,10 +67,10 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
         <div className="space-y-3">
           <dl className="space-y-2">
             <Row label="First month's rent" amount={rupees(p.monthly_price)} />
-            {discount > 0 && <Row label={`Promo code ${p.coupon_code}`} amount={`− ${rupees(discount)}`} />}
+            {discount > 0 && <Row label={t("Promo code {code}", { code: p.coupon_code! })} amount={`− ${rupees(discount)}`} />}
             {/* Half goes to the state and half to the centre, because riders and scooters are all in Karnataka. */}
             {(p.first_gst ?? 0) > 0 && ["CGST", "SGST"].map((tax) => (
-              <Row key={tax} label={`${tax} (${p.gst_rate / 2}%) on rent`} amount={rupees((p.first_gst ?? 0) / 2)} />
+              <Row key={tax} label={t("{tax} ({rate}%) on rent", { tax, rate: p.gst_rate / 2 })} amount={rupees((p.first_gst ?? 0) / 2)} />
             ))}
             <Row label="Deposit" note="You get this back when you return the scooter undamaged." amount={rupees(p.deposit)} />
             {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
@@ -80,7 +81,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           </dl>
           <p className="rounded-md bg-muted p-3 text-sm">
             From the second month: <span className="font-semibold">{rupees((p.later_months ?? 0) + (p.later_gst ?? 0))}</span> a month
-            {(p.later_gst ?? 0) > 0 && ` (${rupees(p.later_months)} rent + ${rupees((p.later_gst ?? 0) / 2)} CGST + ${rupees((p.later_gst ?? 0) / 2)} SGST)`}.
+            {(p.later_gst ?? 0) > 0 && ` (${t("{rent} rent", { rent: rupees(p.later_months) })} + ${rupees((p.later_gst ?? 0) / 2)} CGST + ${rupees((p.later_gst ?? 0) / 2)} SGST)`}.
           </p>
         </div>
       )}
@@ -103,8 +104,8 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           {p.coupon_code && (
             <p className="text-sm text-muted-foreground">
               {p.monthly_price !== null && p.first_month === p.monthly_price
-                ? `${p.coupon_code} doesn't apply to this plan.`
-                : `${p.coupon_code} is added.`}
+                ? t("{code} doesn't apply to this plan.", { code: p.coupon_code })
+                : t("{code} is added.", { code: p.coupon_code })}
             </p>
           )}
           {problem && <p role="alert" className="text-sm rounded-md bg-destructive/10 p-3">{problem}</p>}

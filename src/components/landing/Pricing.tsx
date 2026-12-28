@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import GstNote from "@/components/GstNote";
 import { Card } from "@/components/ui/card";
@@ -40,8 +41,9 @@ const PLANS: Record<PlanId, {
 function formatMinutes(totalMins: number) {
   const hrs = Math.floor(totalMins / 60);
   const mins = Math.round(totalMins % 60);
-  if (hrs <= 0) return `${mins} min`;
-  return `${hrs} hr${hrs > 1 ? "s" : ""}${mins > 0 ? ` ${mins} min` : ""}`;
+  if (hrs <= 0) return t("{n} min", { n: mins });
+  const hours = t(hrs > 1 ? "{n} hrs" : "{n} hr", { n: hrs });
+  return mins > 0 ? `${hours} ${t("{n} min", { n: mins })}` : hours;
 }
 
 const PlanCard = ({ plan }: { plan: typeof PLANS[PlanId] }) => {

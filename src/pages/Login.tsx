@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import LanguagePicker from "@/components/LanguagePicker";
 import GoogleButton from "@/components/GoogleButton";
 import { useCaptcha } from "@/hooks/useCaptcha";
 import { KYC_LOCKED } from "@/components/KycStatusPill";
@@ -171,12 +173,13 @@ export default function Login() {
       : mode === "signup"
         ? "Sign up to start your Zypdrive subscription."
         : mode === "otp"
-          ? `Enter the 6-digit code we emailed to ${email.trim()}. Check your spam folder too.`
+          ? t("Enter the 6-digit code we emailed to {email}. Check your spam folder too.", { email: email.trim() })
           : "Enter your email and we'll send you a link to set a new password.";
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-secondary/30 to-background px-4 py-10">
       <Card className="w-full max-w-md p-6 md:p-8 space-y-6">
+        <div className="flex justify-end"><LanguagePicker /></div>
         <div className="text-center space-y-1">
           <Link to="/" className="inline-block">
             <img src="/logo_proper.png" alt="Zypdrive" className="h-10 w-auto mx-auto object-contain block dark:hidden" />
@@ -284,7 +287,7 @@ export default function Login() {
                   onClick={resend}
                   disabled={cooldown > 0}
                 >
-                  {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
+                  {cooldown > 0 ? t("Send a new code in {n}s", { n: cooldown }) : "Send a new code"}
                 </button>
               </div>
               <div>

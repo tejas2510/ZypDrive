@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@ export default function WorkEmailCard({ onChange }: { onChange: () => void }) {
         <>
           <p className="text-sm text-muted-foreground">
             Your work email is confirmed. Confirm it again by{" "}
-            {new Date(current.reverify_by).toLocaleDateString("en-IN", { dateStyle: "long" })}, and show your company ID
+            {new Date(current.reverify_by).toLocaleDateString(locale(), { dateStyle: "long" })}, and show your company ID
             when you collect the scooter.
           </p>
           <Button variant="outline" size="lg" onClick={() => setStep("email")}>
@@ -103,7 +104,7 @@ export default function WorkEmailCard({ onChange }: { onChange: () => void }) {
         <form className="space-y-4" onSubmit={submit}>
           <p className="text-sm text-muted-foreground">
             {step === "code"
-              ? `Enter the 6-digit code we emailed to ${email.trim()}. It works for 10 minutes.`
+              ? t("Enter the 6-digit code we emailed to {email}. It works for 10 minutes.", { email: email.trim() })
               : current?.status === "expired"
                 ? "It has been 6 months. Please confirm your work email again to stay on the Corporate plan."
                 : "We'll send a code to your company email, to check that you work there."}

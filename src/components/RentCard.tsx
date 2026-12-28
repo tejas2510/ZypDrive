@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import HowToPay, { type PayDetails } from "@/components/HowToPay";
@@ -51,7 +52,7 @@ export default function RentCard({ progress: p, onChange }: { progress: Progress
         </p>
       )}
       {!open ? (
-        <p className="text-sm text-muted-foreground">Nothing to do now. You can pay here from {OPENS} days before, and we'll remind you by email.</p>
+        <p className="text-sm text-muted-foreground">{t("Nothing to do now. You can pay here from {n} days before, and we'll remind you by email.", { n: OPENS })}</p>
       ) : p.payment_blocked ? (
         <p>Payment is on hold. Please contact us.</p>
       ) : details === null ? (

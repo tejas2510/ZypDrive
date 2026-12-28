@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -129,7 +130,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
         .uploadToSignedUrl(path, token, file, { contentType: file.type });
       if (error) throw new Error("The upload failed. Please check your connection and try again.");
       await call({ action: "finish_upload", type, path });
-      toast({ title: `${NAMES[type].title} uploaded` });
+      toast({ title: t("{name} uploaded", { name: t(NAMES[type].title) }) });
       setReplacing(undefined);
       setShown(undefined);
       await refresh();
@@ -272,7 +273,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
                   {shown?.type === type && (
                     <a href={shown.url} target="_blank" rel="noopener noreferrer" className="block font-medium text-primary hover:underline">
                       {shown.is_pdf ? "Open my PDF" : (
-                        <img src={shown.url} alt={`Your ${NAMES[type].title}`} className="max-h-96 w-full rounded-md border bg-muted object-contain" />
+                        <img src={shown.url} alt={t("Your file: {name}", { name: t(NAMES[type].title) })} className="max-h-96 w-full rounded-md border bg-muted object-contain" />
                       )}
                     </a>
                   )}

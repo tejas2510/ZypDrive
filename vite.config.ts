@@ -8,7 +8,8 @@ export default defineConfig({
     host: "::",
     port: 8080,
   },
-  plugins: [react()],
+  // Puts every piece of text through src/i18n.
+  plugins: [react({ jsxImportSource: "@/i18n" })],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

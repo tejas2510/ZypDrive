@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -40,13 +41,13 @@ export default function HandoverCard() {
                 <a href={p.url} target="_blank" rel="noopener noreferrer">
                   <img
                     src={p.url}
-                    alt={`Your scooter at handover, photo ${i + 1}`}
+                    alt={t("Your scooter at handover, photo {n}", { n: i + 1 })}
                     loading="lazy"
                     className="aspect-square w-full rounded-md border bg-muted object-cover"
                   />
                 </a>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {new Date(p.added_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                  {new Date(p.added_at).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}
                 </p>
               </li>
             ))}
@@ -63,7 +64,7 @@ export default function HandoverCard() {
                   {f.name}
                 </a>
                 <div className="text-xs text-muted-foreground">
-                  Added {new Date(f.added_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                  Added {new Date(f.added_at).toLocaleDateString(locale(), { dateStyle: "medium" })}
                 </div>
               </li>
             ))}

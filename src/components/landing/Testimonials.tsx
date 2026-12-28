@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
@@ -66,7 +67,7 @@ const testimonials = [
 const brands = ["DailyWork", "UrbanMart", "CarePlus Clinics", "OfficeHub", "FreshLane"];
 
 const StarRow = ({ rating }: { rating: number }) => (
-  <div className="flex gap-1" aria-label={`${rating} out of 5 stars`}>
+  <div className="flex gap-1" aria-label={t("{n} out of 5 stars", { n: rating })}>
     {Array.from({ length: 5 }).map((_, i) => (
       <Star key={i} className={i < rating ? "text-orange-500" : "text-muted-foreground"} fill="currentColor" size={16} />
     ))}

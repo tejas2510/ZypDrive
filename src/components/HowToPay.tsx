@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,8 +28,8 @@ function Copy({ label, value }: { label: string; value: string }) {
         type="button"
         variant="outline"
         size="sm"
-        aria-label={`Copy ${label}`}
-        onClick={() => void navigator.clipboard.writeText(value).then(() => toast({ title: `${label} copied` }))}
+        aria-label={t("Copy {name}", { name: t(label) })}
+        onClick={() => void navigator.clipboard.writeText(value).then(() => toast({ title: t("{name} copied", { name: t(label) }) }))}
       >
         Copy
       </Button>
@@ -72,7 +73,7 @@ export default function HowToPay({ details: d, amount, onSent }: { details: PayD
       {upi && d.upi_id ? (
         <div className="space-y-3">
           <div className="mx-auto w-fit rounded-lg bg-white p-4">
-            <QRCodeSVG value={link} size={200} level="M" title={`UPI QR code to pay ${rupees(amount)}`} />
+            <QRCodeSVG value={link} size={200} level="M" title={t("UPI QR code to pay {amount}", { amount: rupees(amount) })} />
           </div>
           <p className="text-center text-sm text-muted-foreground">Scan with any UPI app. On this phone? Copy the UPI ID and pay {rupees(amount)}.</p>
           <div className="divide-y rounded-lg border px-4">
