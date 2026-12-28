@@ -39,8 +39,8 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const INK = rgb(0.04, 0.07, 0.13), MUTED = rgb(0.31, 0.36, 0.43), GREEN = rgb(0.09, 0.47, 0.37), LINE = rgb(0.88, 0.86, 0.83);
-  const LEFT = 48, RIGHT = 547;
+  const INK = rgb(0.13, 0.13, 0.13), MUTED = rgb(0.33, 0.36, 0.4), GREEN = rgb(0.26, 0.54, 0.26), RED = rgb(0.84, 0.24, 0.22), LINE = rgb(0.85, 0.85, 0.85);
+  const LEFT = 40, RIGHT = 555;
   const write = (text: string, x: number, y: number, o: { size?: number; font?: PDFFont; color?: typeof INK; right?: boolean } = {}) => {
     const { size = 10, font = normal, color = INK, right } = o;
     const t = plain(text);
@@ -51,23 +51,50 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   const taxed = inv.gst_rate > 0;
   const total = inv.taxable + 2 * inv.half_gst;
 
-  page.drawRectangle({ x: 0, y: 834, width: 595, height: 8, color: GREEN });
-  page.drawImage(logo, { x: LEFT, y: 768, width: 132, height: 36 });
-  write(taxed ? "TAX INVOICE" : "INVOICE", RIGHT, 784, { size: 18, font: bold, right: true });
+  // The company letterhead: the faint logo behind, then the header.
+  const behind = (path: string, color: typeof INK) => page.drawSvgPath(path, { x: 0, y: 842, scale: 0.601, color });
+  page.drawCircle({ x: 336, y: 484, size: 42.5, color: rgb(0.99, 0.95, 0.95) });
+  for (const [x1, x2, top] of [[327, 664, 694], [324, 664, 798], [367, 603, 899]]) {
+    const low = top + 73;
+    behind(`M${x1} ${low - 7} C${x1 + 4} ${low - 45} ${x1 + 34} ${top} ${x1 + 70} ${top} L${x2 - 5} ${top} Q${x2 + 1} ${top} ${x2} ${top + 7} C${x2 - 5} ${top + 45} ${x2 - 32} ${low} ${x2 - 67} ${low} L${x1 + 5} ${low} Q${x1 - 1} ${low} ${x1} ${low - 7} Z`, rgb(0.95, 0.975, 0.95));
+  }
+  page.drawImage(logo, { x: LEFT, y: 742, width: 202, height: 55.2 });
+  page.drawLine({ start: { x: 262, y: 746 }, end: { x: 262, y: 793 }, thickness: 0.8, color: rgb(0.7, 0.7, 0.7) });
+  const [first, ...others] = plain(inv.seller.name).split(" ");
+  const rest = others.length ? ` ${others.join(" ")}` : "";
+  const nameSize = Math.min(24, 277 / bold.widthOfTextAtSize(first + rest, 1));
+  const nameX = RIGHT - bold.widthOfTextAtSize(first + rest, nameSize);
+  write(first, nameX, 762, { size: nameSize, font: bold });
+  if (rest) page.drawText(rest, { x: nameX + bold.widthOfTextAtSize(first, nameSize), y: 762, size: nameSize, font: bold, color: GREEN });
+  page.drawRectangle({ x: LEFT, y: 725, width: RIGHT - LEFT, height: 3, color: GREEN });
+  page.drawRectangle({ x: LEFT, y: 720.6, width: RIGHT - LEFT, height: 1.2, color: RED });
 
-  let y = 736;
-  for (const [i, line] of wrap(inv.seller.name, bold, 12, 270).entries()) write(line, LEFT, y - i * 15, { size: 12, font: bold });
-  write("Invoice number", 360, y, { color: MUTED });
-  write(inv.number, RIGHT, y, { font: bold, right: true });
-  write("Date", 360, y - 16, { color: MUTED });
-  write(day, RIGHT, y - 16, { right: true });
-  write("Place of supply", 360, y - 32, { color: MUTED });
-  write("Karnataka (29)", RIGHT, y - 32, { right: true });
-  y -= wrap(inv.seller.name, bold, 12, 270).length * 15 + 2;
-  for (const line of wrap(inv.seller.address, normal, 10, 270)) { write(line, LEFT, y, { color: MUTED }); y -= 14; }
-  if (inv.seller.gstin) { write(`GSTIN: ${inv.seller.gstin}`, LEFT, y); y -= 14; }
+  let y = 704;
+  const contact = (name: string, value: string, x = LEFT) => {
+    write(name, x, y, { font: bold, color: GREEN });
+    const from = x + bold.widthOfTextAtSize(name, 10) + 5;
+    for (const [i, line] of wrap(value.replace(/\n/g, " "), normal, 10, RIGHT - from).entries()) {
+      if (i) y -= 14;
+      write(line, from, y);
+    }
+  };
+  contact("Address:", inv.seller.address);
+  y -= 16;
+  if (inv.seller.gstin) { contact("GSTIN:", inv.seller.gstin); y -= 16; }
+  contact("Cell:", "+91 91087 21342");
+  contact("Web:", "www.zypdrive.com", 210);
+  contact("Email:", "contact@zypdrive.com", 415);
 
-  y = Math.min(y, 690) - 14;
+  y -= 40;
+  write(taxed ? "TAX INVOICE" : "INVOICE", LEFT, y, { size: 18, font: bold });
+  let right = y + 4;
+  for (const [name, value] of [["Invoice number", inv.number], ["Date", day], ["Place of supply", "Karnataka (29)"]]) {
+    write(name, 370, right, { color: MUTED });
+    write(value, RIGHT, right, { right: true, font: name === "Invoice number" ? bold : normal });
+    right -= 16;
+  }
+
+  y = right - 2;
   rule(y);
   y -= 20;
   write("Bill to", LEFT, y, { color: MUTED });
@@ -116,9 +143,8 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   if (inv.cancelled_at) write("CANCELLED", LEFT, y - 8, { size: 28, font: bold, color: rgb(0.8, 0.1, 0.1) });
   else write("Payment received. Thank you for riding with Zypdrive.", LEFT, y, { font: bold, color: GREEN });
   if (taxed) write("Tax payable on reverse charge: No", LEFT, y - 26, { size: 9, color: MUTED });
-  rule(74);
-  write("This is a computer-generated invoice.", LEFT, 56, { size: 9, color: MUTED });
-  write("contact@zypdrive.com   +91 91087 21342   www.zypdrive.com", RIGHT, 56, { size: 9, color: MUTED, right: true });
+  write("This is a computer-generated invoice.", (595 - normal.widthOfTextAtSize("This is a computer-generated invoice.", 9)) / 2, 48, { size: 9, color: MUTED });
+  write("www.zypdrive.com", (595 - normal.widthOfTextAtSize("www.zypdrive.com", 9)) / 2, 32, { size: 9, color: MUTED });
   doc.setTitle(`Invoice ${inv.number}`);
   return await doc.saveAsBase64();
 }
