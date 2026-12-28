@@ -1,5 +1,4 @@
 // Branded HTML for outgoing email. Tables and inline styles on purpose: many email apps ignore anything newer.
-import { LOGO_PNG_BASE64 } from "./logo.ts";
 
 export const SITE = "https://www.zypdrive.com";
 export const TEAM_EMAIL = "contact@zypdrive.com";
@@ -38,7 +37,7 @@ function layout(preview: string, title: string, body: string, reason: string): s
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
 <tr><td bgcolor="${GREEN}" height="6" style="height:6px;line-height:6px;font-size:0;border-radius:12px 12px 0 0;">&nbsp;</td></tr>
 <tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:32px;border-radius:0 0 12px 12px;">
-<a href="${SITE}" style="text-decoration:none;"><img src="cid:zypdrive-logo" width="161" height="44" alt="Zypdrive" style="display:block;border:0;${FONT}font-size:24px;font-weight:700;color:${GREEN};"></a>
+<a href="${SITE}" style="text-decoration:none;"><img src="${SITE}/email-logo.png" width="161" height="44" alt="Zypdrive" style="display:block;border:0;${FONT}font-size:24px;font-weight:700;color:${GREEN};"></a>
 <h1 style="margin:28px 0 16px;${FONT}font-size:24px;line-height:32px;font-weight:700;color:${INK};">${title}</h1>
 ${body}
 </td></tr>
@@ -409,10 +408,8 @@ export async function sendEmail(to: string, subject: string, text: string, html:
       subject,
       text,
       html,
-      attachments: [
-        { filename: "zypdrive.png", content_type: "image/png", content_id: "zypdrive-logo", content: LOGO_PNG_BASE64 },
-        ...(file ? [{ filename: file.name, content_type: "application/pdf", content: file.pdf }] : []),
-      ],
+      // Only real files. A logo sent along with the email shows up as an attachment in some mail apps.
+      ...(file && { attachments: [{ filename: file.name, content_type: "application/pdf", content: file.pdf }] }),
     }),
   });
   if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
