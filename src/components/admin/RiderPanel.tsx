@@ -333,6 +333,13 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             )}
           </div>
 
+          {/* Once they are approved, the delivery form above says it instead. */}
+          {!rider.has_licence && rider.kyc_status === "Approved" && (rider.decision !== "approved" || rider.started_on) && (
+            <button type="button" className="w-full rounded-md bg-orange-500/10 p-3 text-left hover:bg-orange-500/20" onClick={() => go("papers")}>
+              <span className="font-medium">No driving licence.</span> Low-speed scooter only, under 25 km/h.
+            </button>
+          )}
+
           {rider.plan && (
             <dl className="divide-y">
               <Fact name="Phone"><Phone number={rider.phone} /></Fact>
@@ -381,6 +388,20 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                 </Select>
               </div>
             </details>}
+          </section>
+
+          <section className="flex items-center justify-between gap-4 border-t pt-5">
+            <div>
+              <Label htmlFor="has-licence" className="font-semibold leading-5">Has a driving licence</Label>
+              <p className="text-muted-foreground">{rider.has_licence ? "Can ride any scooter." : "Low-speed scooter only, under 25 km/h."} Turn it on only after you have seen the licence.</p>
+            </div>
+            <Switch
+              id="has-licence"
+              checked={rider.has_licence}
+              onCheckedChange={(value) =>
+                void run({ action: "set_licence", user_id: rider.user_id, value }, value ? "Licence recorded" : "Low-speed scooter only")
+              }
+            />
           </section>
 
           <section className="space-y-3 border-t pt-5">

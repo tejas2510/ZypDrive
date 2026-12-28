@@ -23,7 +23,7 @@ const sections = [
         <li>Your email address, password (stored scrambled, so we cannot read it) and phone number</li>
         <li>An emergency contact's name and phone number. Please ask them before you give us their details</li>
         <li>
-          Your ID check: photos of your driving licence and Aadhaar, a selfie or short video, the details read from them,
+          Your ID check: photos of your Aadhaar, and your driving licence if you have one, a selfie or short video, the details read from them,
           and information about the device and internet connection you used
         </li>
         <li>Your work proof, such as a company ID, and proof of address if we need it</li>

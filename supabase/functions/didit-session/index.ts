@@ -8,6 +8,8 @@ const corsHeaders = {
 
 // Per-session config (not a secret): "Zypdrive rider check" workflow, which asks for licence, Aadhaar and a selfie
 const WORKFLOW_ID = "115bd582-a74c-4ee7-811c-8b69fb194d6d";
+// "Zypdrive rider check, no licence": the same without the licence, for riders who get a low-speed scooter
+const NO_LICENCE_WORKFLOW_ID = "7d60ee4c-3433-4d66-9700-d6a5c9fd8a87";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -58,7 +60,7 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        workflow_id: WORKFLOW_ID,
+        workflow_id: body?.licence === false ? NO_LICENCE_WORKFLOW_ID : WORKFLOW_ID,
         vendor_data: user.id,
         callback,
         // Hindi is the only other language of ours they have. Without this they follow the browser.

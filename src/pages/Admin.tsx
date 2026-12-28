@@ -250,7 +250,10 @@ export default function Admin() {
                     ))}
                   </TableCell>
                   <TableCell><RiderStatusPill rider={r} /></TableCell>
-                  <TableCell><KycStatusPill status={r.kyc_status ?? "Not Started"} /></TableCell>
+                  <TableCell>
+                    <KycStatusPill status={r.kyc_status ?? "Not Started"} />
+                    {r.kyc_status === "Approved" && !r.has_licence && <div className="mt-1 text-xs text-muted-foreground">No licence, low-speed only</div>}
+                  </TableCell>
                   <TableCell>{{ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status]}</TableCell>
                   <TableCell>
                     {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? <span className="text-destructive">{`${rupees(r.rent_due)} ${dueText(r.days_late!)}`}</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}

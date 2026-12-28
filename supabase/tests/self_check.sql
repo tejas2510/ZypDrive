@@ -46,6 +46,23 @@ BEGIN
   UPDATE public.kyc_verifications SET status = 'Approved', reason = NULL WHERE user_id = a;
   UPDATE public.rider_documents SET status = 'approved' WHERE user_id = a;
 
+  -- a licence counts only when the ID check accepted it, or the team says so
+  ASSERT NOT (SELECT has_licence FROM public.riders WHERE user_id = a), 'no licence seen';
+  UPDATE public.kyc_verifications SET decision = '{"id_verifications": [{"document_type": "Identity Card", "status": "Approved"}]}' WHERE user_id = a;
+  ASSERT NOT (SELECT has_licence FROM public.riders WHERE user_id = a), 'Aadhaar is not a licence';
+  UPDATE public.kyc_verifications SET decision = '{"id_verifications": [{"document_type": "Identity Card", "status": "Approved"}, {"document_type": "Driver''s License", "status": "Declined"}]}' WHERE user_id = a;
+  ASSERT NOT (SELECT has_licence FROM public.riders WHERE user_id = a), 'licence turned down';
+  UPDATE public.kyc_verifications SET decision = '{"id_verifications": [{"document_type": "Identity Card", "status": "Approved"}, {"document_type": "Driver''s License", "status": "Approved"}]}' WHERE user_id = a;
+  ASSERT (SELECT has_licence FROM public.riders WHERE user_id = a), 'licence accepted';
+  UPDATE public.kyc_verifications SET status = 'In Review' WHERE user_id = a;
+  ASSERT NOT (SELECT has_licence FROM public.riders WHERE user_id = a), 'check not finished';
+  UPDATE public.kyc_verifications SET status = 'Approved' WHERE user_id = a;
+  UPDATE public.rider_payments SET has_licence = false WHERE user_id = a;
+  ASSERT NOT (SELECT has_licence FROM public.riders WHERE user_id = a), 'the team said no';
+  UPDATE public.rider_payments SET has_licence = true WHERE user_id = a;
+  UPDATE public.kyc_verifications SET decision = NULL WHERE user_id = a;
+  ASSERT (SELECT has_licence FROM public.riders WHERE user_id = a), 'the team said yes';
+
   -- coupons: one per rider, limited uses, and only while they are on
   ASSERT (SELECT (monthly_price, first_month, later_months, fee) = (6000, 6000, 6000, 2000) FROM public.riders WHERE user_id = a), 'the price';
   INSERT INTO public.coupons (code, rupees_off, every_month, last_day) VALUES

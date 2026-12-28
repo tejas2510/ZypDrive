@@ -40,6 +40,8 @@ export type Rider = {
   documents_status: string;
   /** Our team checked them face to face, so the ID check and documents count as passed. */
   verified_in_person: boolean;
+  /** Without one they may only ride a low-speed scooter, which needs no RTO registration. */
+  has_licence: boolean;
 };
 
 /** Another account Didit matched to this rider. face_percent is null when the faces were not matched. */

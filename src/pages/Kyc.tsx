@@ -71,11 +71,11 @@ export default function Kyc() {
     navigate("/profile");
   }, [waiting, status, navigate]);
 
-  async function start() {
+  async function start(licence: boolean) {
     setBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke("didit-session", {
-        body: { callback: `${window.location.origin}/kyc`, language: lang() },
+        body: { callback: `${window.location.origin}/kyc`, language: lang(), licence },
       });
       if (error) {
         const ctx = (error as { context?: Response }).context;
@@ -139,7 +139,7 @@ export default function Kyc() {
           )}
 
           <ul className="text-sm text-muted-foreground space-y-2">
-            <li className="flex gap-2"><FileCheck2 className="h-4 w-4 mt-0.5 shrink-0" /> Keep your Aadhaar and driving licence handy.</li>
+            <li className="flex gap-2"><FileCheck2 className="h-4 w-4 mt-0.5 shrink-0" /> Keep your Aadhaar handy, and your driving licence if you have one.</li>
             <li className="flex gap-2"><Clock className="h-4 w-4 mt-0.5 shrink-0" /> You'll take a selfie and a photo of your ID.</li>
           </ul>
 
@@ -149,12 +149,18 @@ export default function Kyc() {
             <Link to="/privacy" className="text-primary hover:underline">privacy policy</Link>.
           </p>
 
+          {!KYC_LOCKED.includes(status) && (
+            <div className="space-y-3 rounded-md border p-4">
+              <h2 className="font-heading text-lg">Do you have a driving licence?</h2>
+              <p className="text-sm text-muted-foreground">Without a licence you can only get a low-speed scooter, under 25 km/h.</p>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button variant="hero" size="lg" className="sm:flex-1" onClick={() => void start(true)} disabled={busy}>{busy ? "Opening…" : "Yes, I have one"}</Button>
+                <Button variant="outline" size="lg" className="sm:flex-1" onClick={() => void start(false)} disabled={busy}>{busy ? "Opening…" : "No licence"}</Button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-3">
-            {!KYC_LOCKED.includes(status) && (
-              <Button variant="hero" size="lg" onClick={start} disabled={busy}>
-                {busy ? "Opening…" : KYC_FAILED.includes(status) ? "Verify again" : "Start verification"}
-              </Button>
-            )}
             <Button variant="outline" size="lg" onClick={() => navigate("/profile")}>
               {KYC_LOCKED.includes(status) ? "Continue to my profile" : "Skip for now"}
             </Button>

@@ -102,7 +102,7 @@ const FAQ = () => {
             <AccordionContent>
               Please keep these ready for KYC:
               <ul className="list-disc pl-5 mt-2 space-y-1">
-                <li>Aadhaar card and driving licence, for the online ID check</li>
+                <li>Aadhaar card, and your driving licence if you have one, for the online ID check</li>
                 <li>An emergency contact</li>
                 <li>Current address proof, only if you live at a different address from your Aadhaar</li>
                 <li>Proof of your work: company ID, offer letter or payslip</li>
@@ -126,7 +126,7 @@ const FAQ = () => {
           <AccordionItem value="item-12">
             <AccordionTrigger>Do I need a driving licence?</AccordionTrigger>
             <AccordionContent>
-              Yes. You need a valid driving licence, and you should always carry your insurance copy and wear a helmet — for your own safety and comfort on the road.
+              For our RTO-registered scooters, yes, and always carry your insurance copy. Without a licence you can still subscribe, but only for a low-speed scooter, under 25 km/h. Always wear a helmet, whichever scooter you ride.
             </AccordionContent>
           </AccordionItem>
 

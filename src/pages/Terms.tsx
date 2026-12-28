@@ -15,7 +15,12 @@ const sections = [
           Driving Licence.
         </li>
         <li>
-          A valid insurance copy and helmet must be carried and worn on every ride.
+          <span className="font-medium text-foreground">Low-speed scooters (under 25 km/h):</span> these do not need RTO
+          registration or a Driving Licence. Renters must be at least 18 years old and hold a valid government-issued ID.
+          Without a valid Driving Licence you may only rent and ride these models.
+        </li>
+        <li>
+          A helmet must be worn on every ride. On RTO-registered scooters, a valid insurance copy must be carried too.
         </li>
       </ul>
     ),
@@ -26,7 +31,7 @@ const sections = [
       <>
         <p>Before we hand over a scooter, please keep the following ready:</p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
-          <li>Aadhaar card and driving licence, for the online ID check</li>
+          <li>Aadhaar card, and your driving licence if you have one, for the online ID check</li>
           <li>An emergency contact</li>
           <li>Current address proof, only if you live at a different address from your Aadhaar</li>
           <li>Proof of your work, such as a company ID, an offer letter or a payslip</li>

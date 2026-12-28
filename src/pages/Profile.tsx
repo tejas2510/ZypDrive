@@ -102,7 +102,7 @@ export default function Profile() {
             {kycFailed && (
               <p className="text-sm rounded-md bg-destructive/10 p-3">{reason ?? "Please try again with clear photos in good light."}</p>
             )}
-            <p className="text-muted-foreground">Keep your driving licence and Aadhaar ready. It takes about 3 minutes.</p>
+            <p className="text-muted-foreground">Keep your Aadhaar ready, and your driving licence if you have one. It takes about 3 minutes.</p>
             <Button asChild variant="hero" size="lg" className="w-full"><Link to="/kyc">{kycFailed ? "Try again" : "Start"}</Link></Button>
           </Notice>
         )}

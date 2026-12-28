@@ -53,7 +53,7 @@ const stages: Stage[] = [
     title: "Documents & verification",
     desc: "A short, simple check, done online from your profile. We verify the same day in most cases.",
     points: [
-      "Aadhaar card and driving licence (two-wheeler), for the online ID check",
+      "Aadhaar card, and your driving licence if you have one, for the online ID check",
       "An emergency contact",
       "Current address proof, only if you live at a different address from your Aadhaar",
       "Proof of your work: company ID, offer letter or payslip",

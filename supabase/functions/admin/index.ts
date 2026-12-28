@@ -383,6 +383,13 @@ Deno.serve(async (req) => {
         await saveRider({ verified_in_person: value });
         return json({ ok: true });
       }
+      // For a licence our team saw, or found to be missing. It decides which scooters the rider may get.
+      case "set_licence": {
+        if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        await saveRider({ has_licence: value });
+        return json({ ok: true });
+      }
       case "view_payments": {
         await log(action, rider.email);
         const { data, error } = await db
@@ -462,7 +469,13 @@ Deno.serve(async (req) => {
         if (error) throw error;
         if (before?.decision !== "approved") return json({ error: "Approve this rider first." }, 400);
         if (before.ended_on && value > before.ended_on) return json({ error: "That is after the day the scooter was returned." }, 400);
-        await log(action, rider.email, value);
+        const { data: rows, error: riderError } = await db.rpc("admin_riders").eq("user_id", rider.id);
+        if (riderError) throw riderError;
+        const lowSpeed = !before.started_on && !rows[0].has_licence;
+        if (lowSpeed && body.low_speed !== true) {
+          return json({ error: "This rider has no driving licence on record. Only give them a low-speed scooter." }, 400);
+        }
+        await log(action, rider.email, `${value}${lowSpeed ? ", low-speed scooter, no licence" : ""}`);
         await saveRider({ started_on: value });
         // Only the first time. A corrected date is not news to the rider.
         if (before.started_on) return json({ ok: true, emailed: null });

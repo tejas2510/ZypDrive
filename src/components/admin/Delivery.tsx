@@ -2,6 +2,7 @@ import { useState } from "react";
 import { call } from "@/components/admin/api";
 import type { Action, Rider } from "@/components/admin/riders";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
@@ -15,12 +16,13 @@ export default function Delivery({ rider, run, load }: { rider: Rider; run: (bod
   const [returned, setReturned] = useState(today);
   const [open, setOpen] = useState<"date" | "return">();
   const [busy, setBusy] = useState(false);
+  const [lowSpeed, setLowSpeed] = useState(false);
 
   async function deliver(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const { emailed } = await call<{ emailed: boolean | null }>({ action: "set_delivered", user_id: rider.user_id, value: delivered });
+      const { emailed } = await call<{ emailed: boolean | null }>({ action: "set_delivered", user_id: rider.user_id, value: delivered, low_speed: lowSpeed });
       toast(
         emailed === false
           ? { title: "Saved, but the email did not go out", description: "Please tell the rider yourself.", variant: "destructive" }
@@ -36,6 +38,15 @@ export default function Delivery({ rider, run, load }: { rider: Rider; run: (bod
 
   const dateForm = (
     <form className="flex flex-wrap items-end gap-2" onSubmit={deliver}>
+      {!rider.started_on && !rider.has_licence && (
+        <div className="w-full space-y-3 rounded-md bg-orange-500/10 p-3">
+          <p className="font-medium">No driving licence. Do not give this rider an RTO-registered scooter.</p>
+          <div className="flex items-start gap-2">
+            <Checkbox id="low-speed" required checked={lowSpeed} onCheckedChange={(v) => setLowSpeed(v === true)} />
+            <Label htmlFor="low-speed" className="leading-5">This is a low-speed scooter, under 25 km/h</Label>
+          </div>
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="delivered-on">Delivered on</Label>
         <Input id="delivered-on" type="date" required className="w-44" max={today()} value={delivered} onChange={(e) => setDelivered(e.target.value)} />

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 const items = [
   {
     title: "Safe, reliable commutes",
-    desc: "Well-maintained RTO-registered scooters, visible support, and free routine service for the first year.",
+    desc: "Well-maintained scooters, visible support, and free routine service for the first year.",
     Icon: ShieldCheck,
   },
   {
