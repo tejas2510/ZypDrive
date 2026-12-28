@@ -13,7 +13,6 @@ import { rupees } from "@/lib/payments";
 const COUPON_PROBLEM: Record<string, string> = {
   invalid: "That code doesn't work. Please check it and try again.",
   used_up: "That code has already been used.",
-  wrong_plan: "That code is for a different plan. Choose your plan first, then add the code.",
 };
 
 function Row({ label, note, amount }: { label: string; note?: string; amount: string }) {
@@ -72,7 +71,8 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
             {(p.first_gst ?? 0) > 0 && ["CGST", "SGST"].map((tax) => (
               <Row key={tax} label={t("{tax} ({rate}%) on rent", { tax, rate: p.gst_rate / 2 })} amount={rupees((p.first_gst ?? 0) / 2)} />
             ))}
-            <Row label="Deposit" note="You get this back when you return the scooter undamaged." amount={rupees(p.deposit)} />
+            <Row label="Onboarding fee" note={p.gst_rate ? "One time, GST included. Not refundable." : "One time. Not refundable."} amount={rupees((p.fee ?? 0) + (p.fee_off ?? 0))} />
+            {!!p.fee_off && <Row label={t("Promo code {code} on the fee", { code: p.coupon_code! })} amount={`− ${rupees(p.fee_off)}`} />}
             {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
             <div className="flex items-baseline justify-between gap-4 border-t pt-3">
               <dt className="text-lg font-semibold">Total to pay</dt>
@@ -103,9 +103,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           </div>
           {p.coupon_code && (
             <p className="text-sm text-muted-foreground">
-              {p.monthly_price !== null && p.first_month === p.monthly_price
-                ? t("{code} doesn't apply to this plan.", { code: p.coupon_code })
-                : t("{code} is added.", { code: p.coupon_code })}
+              {t("{code} is added.", { code: p.coupon_code })}
             </p>
           )}
           {problem && <p role="alert" className="text-sm rounded-md bg-destructive/10 p-3">{problem}</p>}
@@ -120,7 +118,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
         <p className="rounded-md bg-primary/10 p-3 font-medium">Nothing to do now. Our team will call you to take the payment.</p>
       ) : details && <HowToPay details={details} amount={due} onSent={onChange} />}
       <p className="text-sm text-muted-foreground">
-        Full refund if we can't approve you, or if you return the scooter undamaged within 7 days.
+        If we can't approve you, you get everything back. If you return the scooter undamaged within 7 days, you get your rent back, but not the onboarding fee.
       </p>
     </Card>
   );

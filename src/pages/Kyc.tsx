@@ -1,3 +1,4 @@
+import { lang } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DiditSdk } from "@didit-protocol/sdk-web";
@@ -74,7 +75,7 @@ export default function Kyc() {
     setBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke("didit-session", {
-        body: { callback: `${window.location.origin}/kyc` },
+        body: { callback: `${window.location.origin}/kyc`, language: lang() },
       });
       if (error) {
         const ctx = (error as { context?: Response }).context;

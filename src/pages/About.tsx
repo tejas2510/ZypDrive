@@ -34,7 +34,7 @@ const principles = [
   {
     icon: ShieldCheck,
     title: "No down payment, no EMI stress",
-    desc: "No bank loans, no finance chasing you. Starting at ₹6,000/month (GST extra where it applies) plus a refundable deposit from ₹2,000 (subject to the condition of the vehicle).",
+    desc: "No bank loans, no finance chasing you. ₹6,000/month (GST extra where it applies) plus a one-time ₹2,000 onboarding fee, not refundable.",
   },
   {
     icon: Home,
@@ -175,7 +175,7 @@ const About = () => {
             Ready to <span className="text-gradient">ride with us?</span>
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Start your 7-day free trial — no questions asked.
+            Try it for 7 days. Return it and get your rent back.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 justify-center">
             <Button asChild variant="hero" size="lg">

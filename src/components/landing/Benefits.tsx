@@ -9,12 +9,12 @@ const items = [
   },
   {
     title: "No downpayment",
-    desc: "Starting at ₹6,000/month (GST extra where it applies) + a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Cancel with 15 days' notice.",
+    desc: "₹6,000/month (GST extra where it applies) + a one-time ₹2,000 onboarding fee, not refundable. Cancel with 15 days' notice.",
     Icon: Wallet,
   },
   {
     title: "Charge at home",
-    desc: "Unlimited km on every plan. Plug into a regular socket and go.",
+    desc: "Unlimited km. Plug into a regular socket and go.",
     Icon: BatteryCharging,
   },
 ];

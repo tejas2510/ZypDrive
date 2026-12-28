@@ -38,14 +38,13 @@ const stages: Stage[] = [
   {
     icon: ClipboardList,
     tag: "Step 2",
-    title: "Pick the plan that fits",
-    desc: "We walk you through Corporate and Gig Rider and help you pick the right one.",
+    title: "One simple plan",
+    desc: "One price for everyone. We explain it before you pay.",
     points: [
-      "Corporate — ₹6,000 a month, for corporate employees with a valid company ID",
-      "Gig Rider — ₹7,500 a month, for delivery and gig workers",
-      "Unlimited km on both plans",
-      "GST at 5% is added to the rent where it applies, never to the deposit",
-      "Refundable deposit: ₹2,000 (Corporate), ₹3,000 (Gig Rider) — subject to the condition of the vehicle",
+      "₹6,000 a month, for corporate employees with a valid company ID",
+      "Unlimited km",
+      "GST at 5% is added to the rent where it applies",
+      "One-time onboarding fee of ₹2,000. It is not refundable",
     ],
   },
   {
@@ -57,8 +56,7 @@ const stages: Stage[] = [
       "Aadhaar card and driving licence (two-wheeler), for the online ID check",
       "An emergency contact",
       "Current address proof, only if you live at a different address from your Aadhaar",
-      "Corporate plan: your work email, confirmed every 6 months, and your company ID",
-      "Gig Rider plan: a screenshot of your delivery app profile",
+      "Your company ID",
       "Follow Zypdrive on Instagram, Facebook, X and LinkedIn",
     ],
   },
@@ -69,9 +67,9 @@ const stages: Stage[] = [
     desc: "We sign a simple 12-month subscription agreement and collect the first payment.",
     points: [
       "12-month rental agreement, explained line by line",
-      "Refundable deposit as per your plan + first month's rental in advance",
+      "First month's rent in advance + the ₹2,000 onboarding fee",
       "Pay as soon as your ID check passes. If we can't approve you after that, you get a full refund",
-      "7-day free trial: return the scooter within 7 days of handover for a full refund, less any damage",
+      "7-day trial: return the scooter within 7 days of handover and get your rent back, less any damage",
       "Insurance and RTO paperwork stay with us — nothing for you to chase",
       "All vehicles are owned by ZYPDRIVE E-MOBILITY",
     ],
@@ -108,7 +106,6 @@ const stages: Stage[] = [
     points: [
       "Free routine service for the first 12 months",
       "50% off actual service charges from year 2",
-      "Gig Rider: all maintenance free",
       "Report damage, accidents or challans to us immediately",
     ],
   },
@@ -205,7 +202,7 @@ const Journey = () => {
                 <Link to="/#contact">Start subscription</Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link to="/#pricing">See plans</Link>
+                <Link to="/#pricing">See pricing</Link>
               </Button>
             </div>
           </div>

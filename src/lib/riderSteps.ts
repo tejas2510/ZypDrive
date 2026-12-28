@@ -1,7 +1,7 @@
 import type { Database } from "@/integrations/supabase/types";
 
 export type Progress = Database["public"]["Functions"]["my_progress"]["Returns"][number];
-export type Step = "kyc" | "details" | "email" | "kyc-wait" | "pay" | "check" | "done" | "rejected";
+export type Step = "kyc" | "details" | "kyc-wait" | "pay" | "check" | "done" | "rejected";
 
 const IN = ["pending", "approved"];
 
@@ -12,14 +12,13 @@ export function currentStep(p: Progress): Step {
   const kyc = p.kyc_status ?? "Not Started";
   if (kyc !== "Approved" && kyc !== "In Review") return "kyc";
   if (!IN.includes(p.documents_status)) return "details";
-  if (p.plan !== "gig" && !IN.includes(p.work_email_status ?? "")) return "email";
   if (kyc === "In Review") return "kyc-wait";
   return p.first_paid || p.payment_claimed ? "check" : "pay";
 }
 
-/** Position for "Step 2 of 4". Gig riders have no work email step. */
+/** Position for "Step 2 of 4". */
 export function stepPosition(p: Progress): { at: number; of: number } | null {
-  const order: Step[] = p.plan === "gig" ? ["kyc", "details", "pay", "check"] : ["kyc", "details", "email", "pay", "check"];
+  const order: Step[] = ["kyc", "details", "pay", "check"];
   const step = currentStep(p);
   // A result we are still waiting for counts as the ID check.
   const at = order.indexOf(step === "kyc-wait" ? "kyc" : step);

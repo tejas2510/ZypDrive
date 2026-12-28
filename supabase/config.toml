@@ -7,9 +7,6 @@ verify_jwt = false
 [functions.didit-webhook]
 verify_jwt = false
 
-[functions.work-email]
-verify_jwt = false
-
 [functions.admin]
 verify_jwt = false
 

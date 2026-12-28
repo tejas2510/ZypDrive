@@ -1,4 +1,4 @@
--- Self-check for the work-email, payment, document and admin rules. Leaves nothing behind. Run it in the SQL editor: no error means it passed.
+-- Self-check for the payment, document, rent, invoice and admin rules. Leaves nothing behind. Run it in the SQL editor: no error means it passed.
 BEGIN;
 DO $$
 DECLARE
@@ -6,20 +6,6 @@ DECLARE
   b uuid := gen_random_uuid();
 BEGIN
   INSERT INTO auth.users (id, email) VALUES (a, 'a@test.invalid'), (b, 'b@test.invalid');
-
-  ASSERT public.create_work_email_code(a, 'me@gmail.com', '111111') = 'blocked', 'personal email';
-  ASSERT public.confirm_work_email_code(a, '111111') = 'code_expired', 'no code sent yet';
-
-  -- first rider from a company waits for the team, then approval covers colleagues
-  ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '111111') = 'ok', 'send';
-  ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '222222') = 'rate_limited', 'cooldown';
-  ASSERT public.confirm_work_email_code(a, '999999') = 'wrong_code', 'wrong code';
-  ASSERT public.confirm_work_email_code(b, '111111') = 'code_expired', 'code belongs to another user';
-  ASSERT public.confirm_work_email_code(a, '111111') = 'pending', 'new company';
-  ASSERT public.confirm_work_email_code(a, '111111') = 'code_expired', 'code works once';
-  ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'pending', 'waits for team';
-  UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
-  UPDATE public.company_domains SET status = 'pending' WHERE domain = 'acme.invalid';
 
   -- payment opens by itself once the ID check passes and everything is handed in
   ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'nothing done yet';
@@ -45,29 +31,23 @@ BEGIN
   ASSERT (SELECT can_pay FROM public.riders WHERE user_id = a), 'team approved the rider';
 
   -- coupons: one per rider, limited uses, and only while they are on
-  ASSERT (SELECT (monthly_price, first_month, later_months, deposit) = (6000, 6000, 6000, 2000) FROM public.riders WHERE user_id = a), 'corporate price';
+  ASSERT (SELECT (monthly_price, first_month, later_months, fee) = (6000, 6000, 6000, 2000) FROM public.riders WHERE user_id = a), 'the price';
   INSERT INTO public.coupons (code, rupees_off, every_month, last_day) VALUES
     ('ONCE500', 500, false, NULL), ('ALWAYS700', 700, true, NULL),
     ('LASTDAY', 100, true, (now() AT TIME ZONE 'Asia/Kolkata')::date), ('OLD100', 100, true, (now() AT TIME ZONE 'Asia/Kolkata')::date - 1);
   INSERT INTO public.coupons (code, rupees_off, every_month, active) VALUES ('OFF100', 100, true, false);
-  INSERT INTO public.coupons (code, percent_off, every_month, only_email, only_plan) VALUES
-    ('FORASHA', 15, true, 'a@test.invalid', NULL), ('FORBINA', 15, true, 'b@test.invalid', NULL),
-    ('GIGONLY', 10, true, NULL, 'gig'), ('CORP10', 10, true, NULL, 'corporate');
+  INSERT INTO public.coupons (code, percent_off, every_month, only_email) VALUES
+    ('FORASHA', 15, true, 'a@test.invalid'), ('FORBINA', 15, true, 'b@test.invalid');
   ASSERT public.use_coupon('ONCE500') = 'invalid', 'must be signed in';
   PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
   ASSERT public.use_coupon('NOPE') = 'invalid' AND public.use_coupon('') = 'invalid', 'unknown code';
   ASSERT public.use_coupon('OLD100') = 'invalid' AND public.use_coupon('OFF100') = 'invalid', 'ended or turned off';
   ASSERT public.use_coupon('lastday') = 'ok', 'still works on its last day';
   ASSERT public.use_coupon('FORBINA') = 'invalid', 'made for someone else';
-  ASSERT public.use_coupon('GIGONLY') = 'wrong_plan', 'made for the other plan';
   ASSERT public.use_coupon('FORASHA') = 'ok', 'made for this rider';
   ASSERT (SELECT (first_month, later_months) = (5100, 5100) FROM public.riders WHERE user_id = a), 'percent off';
-  ASSERT public.use_coupon('CORP10') = 'ok', 'made for this plan';
-  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = a;
-  ASSERT (SELECT first_month FROM public.riders WHERE user_id = a) = 7500, 'a plan code gives nothing on the other plan';
-  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = a;
   ASSERT public.use_coupon(' once-500 ') = 'ok', 'typed loosely';
-  ASSERT (SELECT (first_month, later_months, deposit) = (5500, 6000, 2000) FROM public.riders WHERE user_id = a), 'first month only';
+  ASSERT (SELECT (first_month, later_months, fee) = (5500, 6000, 2000) FROM public.riders WHERE user_id = a), 'first month only';
   ASSERT public.use_coupon('ONCE500') = 'ok', 'typing it twice is harmless';
   PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
   ASSERT public.use_coupon('ONCE500') = 'used_up', 'one rider only';
@@ -79,74 +59,35 @@ BEGIN
   ASSERT (SELECT first_month FROM public.riders WHERE user_id = a) = 5300, 'riders keep a code that is turned off later';
   PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
 
-  UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
-  ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'approved';
-
-  -- one work email cannot unlock two accounts
-  ASSERT public.create_work_email_code(b, 'asha@acme.invalid', '333333') = 'ok', 'send to b';
-  ASSERT public.confirm_work_email_code(b, '333333') = 'email_taken', 'email taken';
-  UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
-  ASSERT public.create_work_email_code(b, 'bina@acme.invalid', '444444') = 'ok', 'colleague';
-  ASSERT public.confirm_work_email_code(b, '444444') = 'approved', 'colleague passes at once';
-
-  -- re-verify after 6 months
-  UPDATE public.work_email_verifications SET verified_at = now() - interval '6 months' + interval '1 day' WHERE user_id = a;
-  ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'still valid';
-  UPDATE public.work_email_verifications SET verified_at = now() - interval '6 months' WHERE user_id = a;
-  ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'expired', 'expired';
-  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'payment closes on expiry';
-  UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
-  ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '555555') = 'ok', 'resend';
-  ASSERT public.confirm_work_email_code(a, '555555') = 'approved', 're-verified';
-  ASSERT (SELECT work_email_status FROM public.riders WHERE user_id = a) = 'approved', 'valid again';
-  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) = 'approved', 'same email keeps the approval';
-  UPDATE public.company_domains SET status = 'blocked' WHERE domain = 'acme.invalid';
-  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'payment closes when the company is blocked';
-  UPDATE public.company_domains SET status = 'approved' WHERE domain = 'acme.invalid';
-  UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
-  ASSERT public.create_work_email_code(a, 'asha.new@acme.invalid', '888888') = 'ok', 'new address';
-  ASSERT public.confirm_work_email_code(a, '888888') = 'approved', 'new address confirmed';
-  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) IS NULL, 'new work email needs a new approval';
   UPDATE public.rider_payments SET decision = 'rejected' WHERE user_id = a;
-  UPDATE public.work_email_codes SET created_at = now() - interval '2 minutes';
-  ASSERT public.create_work_email_code(a, 'asha.two@acme.invalid', '121212') = 'ok', 'third address';
-  ASSERT public.confirm_work_email_code(a, '121212') = 'approved', 'third address confirmed';
-  ASSERT (SELECT decision FROM public.riders WHERE user_id = a) = 'rejected', 'a new work email cannot undo a rejection';
 
-  -- documents: what is needed depends on the plan and address
-  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'no plan yet';
+  -- documents: what is needed depends on the address
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'nothing yet';
   INSERT INTO public.rider_details (user_id, plan, phone, emergency_name, emergency_phone, address_differs)
-  VALUES (b, 'gig', '0000000', 'Test', '0000000', true);
-  INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'gig_profile', 'x'), (b, 'company_id', 'z');
+  VALUES (b, 'corporate', '0000000', 'Test', '0000000', true);
+  INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'company_id', 'x'), (b, 'gig_profile', 'z');
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'missing', 'address proof still needed';
   INSERT INTO public.rider_documents (user_id, type, path) VALUES (b, 'address_proof', 'y');
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'pending', 'all in';
-  UPDATE public.rider_documents SET status = 'approved' WHERE user_id = b AND type <> 'company_id';
-  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'approved', 'unneeded company ID is ignored';
+  UPDATE public.rider_documents SET status = 'approved' WHERE user_id = b AND type <> 'gig_profile';
+  ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'approved', 'files from the old plan are ignored';
   UPDATE public.rider_documents SET status = 'rejected' WHERE user_id = b AND type = 'address_proof';
   ASSERT (SELECT documents_status FROM public.riders WHERE user_id = b) = 'rejected', 'one rejected';
   UPDATE public.rider_documents SET status = 'pending' WHERE user_id = b;
   INSERT INTO public.kyc_verifications (user_id, status) VALUES (b, 'Approved');
-  ASSERT (SELECT can_pay FROM public.riders WHERE user_id = b), 'gig rider needs no work email';
-  ASSERT (SELECT (first_month, deposit) = (7500, 3000) FROM public.riders WHERE user_id = b), 'gig price';
-  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = b;
-  UPDATE public.work_email_verifications SET verified_at = now() - interval '7 months' WHERE user_id = b;
-  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = b), 'corporate rider needs a valid work email';
-
-  -- payments: b is a gig rider again, so 7,500 + 3,000 is due
+  -- payments: 6,000 + 2,000 is due
   DELETE FROM public.payment_settings;
   INSERT INTO public.payment_settings (gst_on) VALUES (false);
-  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
   ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'nothing paid yet';
-  INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (b, 10000, 'first', 'upi', 'ref1', current_date, 't');
-  ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 10000 FROM public.riders WHERE user_id = b), 'part payment';
+  INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (b, 7500, 'first', 'upi', 'ref1', current_date, 't');
+  ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 7500 FROM public.riders WHERE user_id = b), 'part payment';
   INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 500, 'first', 'cash', current_date, 't');
-  ASSERT (SELECT NOT can_pay AND first_paid AND paid_total = 10500 FROM public.riders WHERE user_id = b), 'paid in two parts';
+  ASSERT (SELECT NOT can_pay AND first_paid AND paid_total = 8000 FROM public.riders WHERE user_id = b), 'paid in two parts';
   UPDATE public.payments SET removed_at = now() WHERE user_id = b AND method = 'cash';
   ASSERT (SELECT can_pay AND NOT first_paid FROM public.riders WHERE user_id = b), 'a removed line does not count';
   INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, settles, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, true, 't');
   ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'team accepted less';
-  INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 10001, true, 'first', 'bank', current_date, 't');
+  INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 7501, true, 'first', 'bank', current_date, 't');
   ASSERT (SELECT NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'refunded in full';
   BEGIN
     INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (a, 5, 'rent', 'upi', 'REF1', current_date, 't');
@@ -155,7 +96,7 @@ BEGIN
   END;
   ASSERT (SELECT paid_total FROM public.riders WHERE user_id = a) = 0, 'one rider''s money never shows on another';
 
-  -- pay by QR: b is a gig rider who owes 10,500 and has been refunded in full
+  -- pay by QR: b owes 8,000 and has been refunded in full
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'signed out';
   PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'nothing to show until the team fills it in';
@@ -174,22 +115,19 @@ BEGIN
   UPDATE public.payment_claims SET created_at = now() - interval '1 minute';
   ASSERT public.claim_payment(b, 'bank', '612345678901') = 'ok', 'can send the same ID again after a refusal';
   ASSERT (SELECT claim_problem IS NULL AND payment_claimed FROM public.my_progress()), 'problem cleared';
-  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), a, 10500, 't') = 'gone', 'wrong rider';
-  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), b, 10500, 't') = 'ok', 'confirmed';
-  ASSERT (SELECT first_paid AND NOT payment_claimed AND paid_total = 10500 FROM public.riders WHERE user_id = b), 'counts as paid';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), a, 8000, 't') = 'gone', 'wrong rider';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'pending'), b, 8000, 't') = 'ok', 'confirmed';
+  ASSERT (SELECT first_paid AND NOT payment_claimed AND paid_total = 8000 FROM public.riders WHERE user_id = b), 'counts as paid';
   ASSERT (SELECT count(*) FROM public.payment_details()) = 0, 'hidden once paid';
-  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'confirmed'), b, 10500, 't') = 'gone', 'cannot confirm twice';
+  ASSERT public.confirm_claim((SELECT id FROM public.payment_claims WHERE status = 'confirmed'), b, 8000, 't') = 'gone', 'cannot confirm twice';
   PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
 
-  -- GST: b paid 10,500 while it was off, and stays paid when it goes on
+  -- GST: b paid 8,000 while it was off, and stays paid when it goes on
   UPDATE public.payment_settings SET gst_on = true;
-  ASSERT (SELECT first_paid AND first_due = 10500 FROM public.riders WHERE user_id = b), 'turning GST on does not undo a payment';
-  UPDATE public.rider_details SET plan = 'corporate' WHERE user_id = b;
-  ASSERT (SELECT first_due = 6000 + 300 + 2000 AND first_paid FROM public.riders WHERE user_id = b), 'the other plan is worked out afresh';
-  UPDATE public.rider_details SET plan = 'gig' WHERE user_id = b;
+  ASSERT (SELECT first_paid AND first_due = 8000 FROM public.riders WHERE user_id = b), 'turning GST on does not undo a payment';
   UPDATE public.payments SET removed_at = now() WHERE user_id = b;
-  ASSERT (SELECT (first_gst, later_gst, first_due, first_paid) = (375, 375, 10875, false) FROM public.riders WHERE user_id = b), 'GST on rent, not on the deposit';
-  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 10874, 'first', 'cash', current_date, 't');
+  ASSERT (SELECT (first_gst, later_gst, first_due, first_paid) = (300, 300, 8300, false) FROM public.riders WHERE user_id = b), 'GST is added to the rent, and is already inside the fee';
+  INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 8299, 'first', 'cash', current_date, 't');
   ASSERT (SELECT NOT first_paid FROM public.riders WHERE user_id = b), 'one rupee short';
   INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, 't');
   ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'paid with GST';
@@ -198,11 +136,33 @@ BEGIN
   INSERT INTO public.coupons (code, rupees_off, every_month) VALUES ('GST500', 500, false);
   INSERT INTO public.rider_payments (user_id, coupon_code) VALUES (b, 'GST500') ON CONFLICT (user_id) DO UPDATE SET coupon_code = 'GST500';
   UPDATE public.payment_settings SET gst_on = true;
-  ASSERT (SELECT (first_gst, later_gst) = (350, 375) FROM public.riders WHERE user_id = b), 'GST after the discount';
+  ASSERT (SELECT (first_gst, later_gst) = (275, 300) FROM public.riders WHERE user_id = b), 'GST after the discount';
   DELETE FROM public.payment_settings;
   ASSERT public.gst_rate() = 5, 'on by default';
 
-  -- invoices: b has paid 10,875 in two parts, with a 500 code added afterwards
+  -- codes on the fee, and on both
+  UPDATE public.payment_settings SET gst_on = true; INSERT INTO public.payment_settings (only_row) VALUES (true) ON CONFLICT DO NOTHING;
+  DECLARE v_kept uuid[];
+  BEGIN
+    SELECT array_agg(id) INTO v_kept FROM public.payments WHERE user_id = b AND removed_at IS NULL;
+    UPDATE public.payments SET removed_at = now() WHERE id = ANY (v_kept);
+    INSERT INTO public.coupons (code, rupees_off, percent_off, every_month, applies_to) VALUES
+      ('FEE1000', 1000, NULL, false, 'fee'), ('FEEALL', 5000, NULL, false, 'fee'), ('BOTH500', 500, NULL, true, 'both'), ('BOTH10', NULL, 10, false, 'both');
+    UPDATE public.rider_payments SET coupon_code = 'FEE1000' WHERE user_id = b;
+    ASSERT (SELECT (first_month, first_gst, fee, fee_off, later_months, first_due) = (6000, 300, 1000, 1000, 6000, 7300) FROM public.riders WHERE user_id = b), 'fee only: the rent and its GST stay the same';
+    UPDATE public.rider_payments SET coupon_code = 'FEEALL' WHERE user_id = b;
+    ASSERT (SELECT (fee, fee_off, first_due) = (0, 2000, 6300) FROM public.riders WHERE user_id = b), 'never more than the fee';
+    UPDATE public.rider_payments SET coupon_code = 'BOTH500' WHERE user_id = b;
+    ASSERT (SELECT (first_month, first_gst, fee, later_months, later_gst, first_due) = (5500, 275, 1500, 5500, 275, 7275) FROM public.riders WHERE user_id = b), 'off each of them, GST after the discount';
+    UPDATE public.rider_payments SET coupon_code = 'BOTH10' WHERE user_id = b;
+    ASSERT (SELECT (first_month, first_gst, fee, later_months) = (5400, 270, 1800, 6000) FROM public.riders WHERE user_id = b), 'a percentage of each';
+    UPDATE public.rider_payments SET coupon_code = 'GST500' WHERE user_id = b;
+    ASSERT (SELECT (first_month, fee, fee_off) = (5500, 2000, 0) FROM public.riders WHERE user_id = b), 'older codes still only take off the rent';
+    BEGIN INSERT INTO public.coupons (code, percent_off, every_month, applies_to) VALUES ('FREE', 100, false, 'both'); ASSERT false, 'nothing to pay'; EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE public.payments SET removed_at = NULL WHERE id = ANY (v_kept);
+  END;
+
+  -- invoices: b has paid 8,300 in two parts, with a 500 code added afterwards
   UPDATE public.payment_settings SET gst_on = true;
   INSERT INTO public.payment_settings (only_row) VALUES (true) ON CONFLICT DO NOTHING;
   UPDATE public.rider_payments SET coupon_code = NULL WHERE user_id = b;
@@ -216,28 +176,28 @@ BEGIN
     UPDATE public.payment_settings SET gstin = '29ABCDE1234F1Z5';
     ASSERT (SELECT result = 'ok' FROM public.issue_invoice(p1)), 'issued';
     SELECT * INTO inv FROM public.invoices WHERE user_id = b;
-    ASSERT (inv.taxable, inv.half_gst, inv.deposit, inv.gst_rate) = (7500, 187.5, 3000, 5), 'one invoice for both parts, without the deposit';
+    ASSERT (inv.taxable, inv.half_gst, inv.fee_taxable, inv.gst_rate) = (7904.76, 197.62, 1904.76, 5) AND inv.taxable + 2 * inv.half_gst = 8300, 'one invoice for both parts, rent and fee, and it adds up';
     ASSERT inv.number ~ '^ZYP/[0-9]{2}-[0-9]{2}/0001$', 'first number';
-    SELECT id INTO p2 FROM public.payments WHERE user_id = b AND amount = 10874 AND removed_at IS NULL;
+    SELECT id INTO p2 FROM public.payments WHERE user_id = b AND amount = 8299 AND removed_at IS NULL;
     ASSERT (SELECT invoice_id = inv.id FROM public.issue_invoice(p2)) AND (SELECT invoice_id = inv.id FROM public.issue_invoice(p1)), 'never twice';
 
-    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', current_date, 't') RETURNING id INTO p3;
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 6300, 'rent', 'cash', current_date, 't') RETURNING id INTO p3;
     UPDATE public.payment_settings SET gst_on = false;
     PERFORM public.issue_invoice(p3);
-    ASSERT (SELECT (taxable, half_gst, deposit) = (7500, 187.5, 0) AND number LIKE '%/0002' FROM public.invoices WHERE payment_id = p3), 'rent keeps the GST of the day it was paid';
+    ASSERT (SELECT (taxable, half_gst, fee_taxable) = (6000, 150, 0) AND number LIKE '%/0002' FROM public.invoices WHERE payment_id = p3), 'rent keeps the GST of the day it was paid';
     UPDATE public.payment_settings SET gst_on = true;
     INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 1000, 'rent', 'cash', current_date, 't') RETURNING id INTO p4;
     PERFORM public.issue_invoice(p4);
     ASSERT (SELECT taxable + 2 * half_gst = 1000 AND half_gst = 23.81 FROM public.invoices WHERE payment_id = p4), 'any other amount includes GST and adds up';
     UPDATE public.payments SET removed_at = now() WHERE id = p4;
     ASSERT (SELECT cancelled_at IS NOT NULL FROM public.invoices WHERE payment_id = p4), 'removing a payment cancels its invoice';
-    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', current_date, 't') RETURNING id INTO p4;
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 6300, 'rent', 'cash', current_date, 't') RETURNING id INTO p4;
     PERFORM public.issue_invoice(p4);
     ASSERT (SELECT number LIKE '%/0004' FROM public.invoices WHERE payment_id = p4), 'a cancelled number is not used again';
     INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 10, true, 'rent', 'cash', current_date, 't') RETURNING id INTO p3;
     ASSERT (SELECT result = 'none' FROM public.issue_invoice(p3)), 'refunds have no invoice';
     PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
-    ASSERT (SELECT count(*) = 3 AND max(total) = 7875 FROM public.my_invoices()), 'b sees their own, without the cancelled one';
+    ASSERT (SELECT count(*) = 3 AND max(total) = 8300 FROM public.my_invoices()), 'b sees their own, without the cancelled one';
     PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
     ASSERT (SELECT count(*) = 0 FROM public.my_invoices()), 'a sees none of them';
     PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
@@ -252,20 +212,20 @@ BEGIN
   BEGIN
     DELETE FROM public.rent_reminders; DELETE FROM public.invoices; DELETE FROM public.payments WHERE user_id = b; DELETE FROM public.payment_claims WHERE user_id = b;
     UPDATE public.rider_payments SET coupon_code = NULL, blocked = false, decision = 'approved', started_on = NULL, ended_on = NULL WHERE user_id = b;
-    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 10875, 'first', 'cash', v_today, 't');
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 8300, 'first', 'cash', v_today, 't');
     ASSERT NOT EXISTS (SELECT 1 FROM public.rents WHERE user_id = b), 'no rent before delivery';
 
     UPDATE public.rider_payments SET started_on = v_today WHERE user_id = b;
     SELECT * INTO t FROM public.rents WHERE user_id = b;
-    ASSERT (t.next_due, t.rent_due) = ((v_today + interval '1 month')::date, 7875), 'the first month is already paid';
+    ASSERT (t.next_due, t.rent_due) = ((v_today + interval '1 month')::date, 6300), 'the first month is already paid';
     ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'too early to remind';
 
     -- two due dates have passed
     v_start := (v_today - interval '2 months')::date - 6;
     UPDATE public.rider_payments SET started_on = v_start WHERE user_id = b;
     SELECT * INTO t FROM public.rents WHERE user_id = b;
-    ASSERT (t.next_due, t.rent_due, t.days_late) = ((v_start + interval '1 month')::date, 15750, v_today - (v_start + interval '1 month')::date), 'owes two months, late since the first';
-    ASSERT (SELECT step = public.rent_step(t.days_late, '{-3,0,2,5,9,14}', 7) AND rent_due = 15750 FROM public.rent_reminders_due() WHERE user_id = b), 'reminded';
+    ASSERT (t.next_due, t.rent_due, t.days_late) = ((v_start + interval '1 month')::date, 12600, v_today - (v_start + interval '1 month')::date), 'owes two months, late since the first';
+    ASSERT (SELECT step = public.rent_step(t.days_late, '{-3,0,2,5,9,14}', 7) AND rent_due = 12600 FROM public.rent_reminders_due() WHERE user_id = b), 'reminded';
     INSERT INTO public.rent_reminders (user_id, due_on, step) SELECT user_id, next_due, step FROM public.rent_reminders_due() WHERE user_id = b;
     ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'the same step only once';
 
@@ -277,20 +237,20 @@ BEGIN
 
     -- paying through the site
     ASSERT public.claim_payment(b, 'upi', '612345678901') = 'ok', 'can pay rent';
-    ASSERT (SELECT purpose = 'rent' AND amount = 15750 FROM public.payment_claims WHERE user_id = b AND status = 'pending'), 'the claim is for all rent owed';
+    ASSERT (SELECT purpose = 'rent' AND amount = 12600 FROM public.payment_claims WHERE user_id = b AND status = 'pending'), 'the claim is for all rent owed';
     DELETE FROM public.rent_reminders;
     ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'not reminded while we check a payment';
     SELECT id INTO x FROM public.payment_claims WHERE user_id = b AND status = 'pending';
-    ASSERT public.confirm_claim(x, b, 7875, 't') = 'ok', 'team confirms one month';
+    ASSERT public.confirm_claim(x, b, 6300, 't') = 'ok', 'team confirms one month';
     SELECT * INTO t FROM public.rents WHERE user_id = b;
-    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '2 months')::date, 7875) AND t.days_late > 0, 'one month left, late since the second';
+    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '2 months')::date, 6300) AND t.days_late > 0, 'one month left, late since the second';
     INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 4000, 'rent', 'cash', v_today, 't');
-    ASSERT (SELECT rent_due = 3875 AND next_due = t.next_due FROM public.rents WHERE user_id = b), 'part payment';
-    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 3875, 'rent', 'cash', v_today, 't');
+    ASSERT (SELECT rent_due = 2300 AND next_due = t.next_due FROM public.rents WHERE user_id = b), 'part payment';
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 2300, 'rent', 'cash', v_today, 't');
     SELECT * INTO t FROM public.rents WHERE user_id = b;
-    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '3 months')::date, 7875) AND t.days_late < 0, 'up to date';
+    ASSERT (t.next_due, t.rent_due) = ((v_start + interval '3 months')::date, 6300) AND t.days_late < 0, 'up to date';
     UPDATE public.payment_settings SET gst_on = false; INSERT INTO public.payment_settings (only_row, gst_on) VALUES (true, false) ON CONFLICT (only_row) DO UPDATE SET gst_on = false;
-    ASSERT (SELECT (next_due, rent_due) = (t.next_due, 7500) FROM public.rents WHERE user_id = b), 'a price change keeps paid months paid';
+    ASSERT (SELECT (next_due, rent_due) = (t.next_due, 6000) FROM public.rents WHERE user_id = b), 'a price change keeps paid months paid';
     UPDATE public.payment_settings SET gst_on = true;
 
     -- switched off, on hold, returned
@@ -303,16 +263,20 @@ BEGIN
     ASSERT NOT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b) AND public.claim_payment(b, 'upi', '612345678902') = 'not_ready', 'on hold';
     UPDATE public.rider_payments SET blocked = false, started_on = v_start, ended_on = (v_start + interval '3 months')::date WHERE user_id = b;
     ASSERT (SELECT next_due IS NULL AND rent_due = 0 AND days_late IS NULL FROM public.rents WHERE user_id = b), 'returned on a due date: no new month';
-    UPDATE public.payments SET removed_at = now() WHERE user_id = b AND amount = 3875;
-    ASSERT (SELECT rent_due = 3875 AND days_late > 0 FROM public.rents WHERE user_id = b), 'still owes what was unpaid when it came back';
+    UPDATE public.payments SET removed_at = now() WHERE user_id = b AND amount = 2300;
+    ASSERT (SELECT rent_due = 2300 AND days_late > 0 FROM public.rents WHERE user_id = b), 'still owes what was unpaid when it came back';
     UPDATE public.rider_payments SET ended_on = (v_start + interval '2 months')::date WHERE user_id = b;
     ASSERT (SELECT rent_due = 0 FROM public.rents WHERE user_id = b), 'nothing for due dates after the return';
+
+    -- losing the approval must not stop the rent
+    UPDATE public.rider_payments SET ended_on = NULL, decision = NULL WHERE user_id = b;
+    ASSERT EXISTS (SELECT 1 FROM public.rents WHERE user_id = b AND rent_due > 0), 'rent carries on';
 
     -- the 31st: each month counts from the delivery date
     UPDATE public.payments SET removed_at = now() WHERE user_id = b AND purpose = 'rent' AND removed_at IS NULL;
     UPDATE public.rider_payments SET started_on = '2026-01-31', ended_on = NULL WHERE user_id = b;
     ASSERT (SELECT next_due = '2026-02-28' FROM public.rents WHERE user_id = b), 'end of February';
-    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', v_today, 't');
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 6300, 'rent', 'cash', v_today, 't');
     ASSERT (SELECT next_due = '2026-03-31' FROM public.rents WHERE user_id = b), 'back to the 31st';
     PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
     ASSERT (SELECT next_due = '2026-03-31' AND rent_due > 0 AND days_late > 0 FROM public.my_progress()), 'the rider sees it';
@@ -349,22 +313,6 @@ BEGIN
   ASSERT public.add_contact_message('T', '', '0000000000', 'hi'), 'someone else still can, without an email';
   ASSERT public.add_contact_message('T', '', '0000000001', 'hi'), 'two people without an email are not the same sender';
 
-  -- limits: 5 guesses per code, 10 minutes per code, 5 codes an hour
-  UPDATE public.work_email_codes SET created_at = now() - interval '2 hours';
-  ASSERT public.create_work_email_code(a, 'asha@acme.invalid', '666666') = 'ok', 'send';
-  FOR i IN 1..5 LOOP
-    ASSERT public.confirm_work_email_code(a, '000000') = 'wrong_code', 'guess';
-  END LOOP;
-  ASSERT public.confirm_work_email_code(a, '666666') = 'code_expired', 'locked after 5 guesses';
-  UPDATE public.work_email_codes SET attempts = 0, created_at = now() - interval '11 minutes';
-  ASSERT public.confirm_work_email_code(a, '666666') = 'code_expired', 'too old';
-  DELETE FROM public.work_email_codes;
-  FOR i IN 1..5 LOOP
-    ASSERT public.create_work_email_code(a, 'x' || i || '@acme.invalid', '777777') = 'ok', 'send';
-    UPDATE public.work_email_codes SET created_at = created_at - interval '1 minute';
-  END LOOP;
-  ASSERT public.create_work_email_code(a, 'x6@acme.invalid', '777777') = 'rate_limited', 'hourly limit';
-
   -- clients have no direct access
   ASSERT NOT has_table_privilege('authenticated', 'public.work_email_codes', 'SELECT')
     AND NOT has_table_privilege('anon', 'public.riders', 'SELECT')
@@ -379,9 +327,6 @@ BEGIN
     AND NOT has_table_privilege('service_role', 'public.admin_log', 'UPDATE')
     AND NOT has_table_privilege('service_role', 'public.admin_log', 'DELETE')
     AND NOT has_function_privilege('authenticated', 'public.admin_riders()', 'EXECUTE')
-    AND NOT has_function_privilege('authenticated', 'public.confirm_work_email_code(uuid, text)', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.create_work_email_code(uuid, text, text)', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.my_work_email()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_progress()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
@@ -408,7 +353,6 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.confirm_claim(uuid, uuid, int, text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.payment_settings', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.payment_claims', 'INSERT')
-    AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.my_work_email()', 'EXECUTE'), 'grants';
+    AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE'), 'grants';
 END $$;
 ROLLBACK;

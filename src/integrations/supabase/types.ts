@@ -456,9 +456,10 @@ export type Database = {
           days_late: number | null
           decision: string | null
           decision_reason: string | null
-          deposit: number | null
           documents_status: string
           ended_on: string | null
+          fee: number | null
+          fee_off: number | null
           first_due: number | null
           first_gst: number | null
           first_month: number | null
@@ -475,15 +476,6 @@ export type Database = {
           plan: string | null
           rent_due: number | null
           started_on: string | null
-          work_email_status: string | null
-        }[]
-      }
-      my_work_email: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          reverify_by: string
-          status: string
-          work_email: string
         }[]
       }
       payment_details: {

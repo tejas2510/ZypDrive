@@ -17,7 +17,7 @@ const EMPTY = { kind: "received", amount: "", purpose: "first", method: "upi", r
 const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
-/** Money the team collected or returned itself. `due` is the first payment for this rider, or null before they pick a plan. */
+/** Money the team collected or returned itself. `due` is the first payment for this rider, or null before they fill in their details. */
 export default function Payments({ userId, due, paid, firstPaid, rent, onChange }: {
   userId: string;
   due: number | null;

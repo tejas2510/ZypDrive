@@ -61,6 +61,8 @@ Deno.serve(async (req) => {
         workflow_id: WORKFLOW_ID,
         vendor_data: user.id,
         callback,
+        // Hindi is the only other language of ours they have. Without this they follow the browser.
+        language: body?.language === "hi" ? "hi" : undefined,
         contact_details: user.email ? { email: user.email } : undefined,
       }),
     });

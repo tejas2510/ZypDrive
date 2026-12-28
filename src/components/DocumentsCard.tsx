@@ -8,29 +8,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { KycStatusPill } from "@/components/KycStatusPill";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-type Plan = "corporate" | "gig";
-type Details = { plan: Plan; phone: string | null; emergency_name: string; emergency_phone: string; address_differs: boolean };
+type Details = { phone: string | null; emergency_name: string; emergency_phone: string; address_differs: boolean };
 type Doc = { type: string; status: string; reason: string | null };
 type Call = <T>(body: { action: string } & Record<string, unknown>) => Promise<T>;
 
 /** Who is filling this in: the rider, or our team for them. */
 const WORDS = {
   rider: {
-    title: "Your plan and documents",
-    plan: "Which plan do you want?",
-    corporate: "Corporate: I work at a company",
-    gig: "Gig Rider: I do delivery or gig work",
+    title: "Your details and documents",
     phone: "Your phone number",
     address: "I live at a different address from the one on my Aadhaar",
     footer: "Only you and our team can open these files. Please don't upload your Aadhaar here: it is checked in the identity check.",
   },
   team: {
     title: "Fill in for this rider",
-    plan: "Which plan do they want?",
-    corporate: "Corporate: works at a company",
-    gig: "Gig Rider: does delivery or gig work",
     phone: "Rider's phone number",
     address: "They live at a different address from the one on their Aadhaar",
     footer: "Ask the rider before you add their details. Never upload their Aadhaar here: it is checked in the ID check.",
@@ -39,7 +31,6 @@ const WORDS = {
 
 const NAMES: Record<string, { title: string; hint: string }> = {
   company_id: { title: "Company ID", hint: "A clear photo of your company ID card." },
-  gig_profile: { title: "Delivery app profile", hint: "A screenshot of your profile in your delivery app, showing your name." },
   address_proof: { title: "Current address proof", hint: "A rent agreement or a recent utility bill." },
 };
 const PILL: Record<string, string> = { approved: "Approved", pending: "In Review", rejected: "Declined" };
@@ -60,7 +51,7 @@ async function loadAsRider(userId: string) {
   const [details, documents] = await Promise.all([
     supabase
       .from("rider_details")
-      .select("plan, phone, emergency_name, emergency_phone, address_differs")
+      .select("phone, emergency_name, emergency_phone, address_differs")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase.from("rider_documents").select("type, status, reason").eq("user_id", userId),
@@ -156,7 +147,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
   if (saved === undefined) return null;
 
   const needed = saved
-    ? [saved.plan === "corporate" ? "company_id" : "gig_profile", ...(saved.address_differs ? ["address_proof"] : [])]
+    ? ["company_id", ...(saved.address_differs ? ["address_proof"] : [])]
     : [];
 
   return (
@@ -165,24 +156,6 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
 
       {editing ? (
         <form className="space-y-5" onSubmit={save}>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{words.plan}</legend>
-            <RadioGroup
-              required
-              value={form.plan ?? ""}
-              onValueChange={(plan) => setForm((f) => ({ ...f, plan: plan as Plan }))}
-              className="gap-3 pt-1"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem id="plan-corporate" value="corporate" />
-                <Label htmlFor="plan-corporate">{words.corporate}</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem id="plan-gig" value="gig" />
-                <Label htmlFor="plan-gig">{words.gig}</Label>
-              </div>
-            </RadioGroup>
-          </fieldset>
           <div className="space-y-2">
             <Label htmlFor="own-phone">{words.phone}</Label>
             <Input
@@ -229,7 +202,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
             <Label htmlFor="address-differs" className="leading-5">{words.address}</Label>
           </div>
           <div className="flex gap-3">
-            <Button type="submit" variant="hero" size="lg" disabled={!form.plan || !!busy}>
+            <Button type="submit" variant="hero" size="lg" disabled={!!busy}>
               {busy === "details" ? "Saving…" : "Save"}
             </Button>
             {saved?.phone && (
@@ -243,7 +216,6 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
         <>
           <dl className="space-y-3">
             {[
-              ["Plan", saved.plan === "corporate" ? "Corporate" : "Gig Rider"],
               ["Phone", saved.phone],
               ["Emergency contact", <>{saved.emergency_name}<br />{saved.emergency_phone}</>],
             ].map(([name, value], i) => (

@@ -114,17 +114,6 @@ const codeBox = (code: string) =>
 <tr><td align="center" bgcolor="#e8f5f1" style="padding:20px 8px;border-radius:10px;font-family:Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:${GREEN};">${escapeHtml(code)}</td></tr>
 </table>`;
 
-export function codeEmail(code: string): string {
-  return layout(
-    "Enter this code on your Zypdrive profile. It works for 10 minutes.",
-    "Confirm your work email",
-    paragraph("Enter this code on your Zypdrive profile to confirm your work email for the Corporate plan.") +
-      codeBox(code) +
-      paragraph("The code works for <strong>10 minutes</strong>. Never share it: our team will not ask you for it."),
-    "You got this because someone entered this address on zypdrive.com. If that wasn't you, ignore this email.",
-  );
-}
-
 export function passwordChangedEmail(): string {
   return layout(
     "If this wasn't you, set a new password now.",
@@ -169,12 +158,12 @@ const facts = (items: [string, string][]) =>
     .join("") +
   `</table>`;
 
-export function documentsEmail(loginEmail: string, plan: string): string {
+export function documentsEmail(loginEmail: string): string {
   return layout(
     `${escapeHtml(loginEmail)} has uploaded all their documents.`,
     "A rider's documents are ready to check",
-    paragraph("This rider has uploaded everything their plan needs.") +
-      facts([["Login email", loginEmail], ["Plan", plan === "gig" ? "Gig Rider" : "Corporate"]]) +
+    paragraph("This rider has uploaded everything we need.") +
+      facts([["Login email", loginEmail]]) +
       button(`${SITE}/admin`, "Open admin"),
     "Internal alert for the Zypdrive team.",
   );
@@ -223,7 +212,7 @@ export function decisionEmail(value: string, reason: string | null, items: [stri
   );
 }
 
-const PAYMENT_NAMES: Record<string, string> = { first: "First month and deposit", rent: "Monthly rent", other: "Other" };
+const PAYMENT_NAMES: Record<string, string> = { first: "First month and onboarding fee", rent: "Monthly rent", other: "Other" };
 const METHOD_NAMES: Record<string, string> = { upi: "UPI", bank: "Bank transfer", cash: "Cash" };
 
 export type PaymentLine = {
@@ -360,22 +349,6 @@ export function payDetailsChangedEmail(adminEmail: string, items: [string, strin
       facts(items) +
       button(`${SITE}/admin`, "Open admin"),
     "Security alert for the Zypdrive team.",
-  );
-}
-
-export function riderCheckEmail(loginEmail: string, workEmail: string, companyApproved: boolean): string {
-  return layout(
-    `${escapeHtml(workEmail)} is ready for your final check.`,
-    "A corporate rider is ready to check",
-    paragraph("This rider confirmed their work email. Check them before you hand over a scooter.") +
-      facts([
-        ["Login email", loginEmail],
-        ["Work email", workEmail],
-        ["Company", workEmail.split("@")[1] ?? ""],
-        ["Company status", companyApproved ? "Already approved" : "Not approved yet"],
-      ]) +
-      button(`${SITE}/admin`, "Open admin"),
-    "Internal alert for the Zypdrive team.",
   );
 }
 

@@ -8,11 +8,12 @@ export type Invoice = {
   taxable: number;
   gst_rate: number;
   half_gst: number;
-  deposit: number;
+  /** The part of taxable that is the onboarding fee. */
+  fee_taxable: number;
   purpose: string;
   cancelled_at: string | null;
   seller: { name: string; address: string; gstin: string | null; sac: string };
-  buyer: { name: string; email: string; phone: string | null; plan: string | null };
+  buyer: { name: string; email: string; phone: string | null };
 };
 export type InvoiceFile = { name: string; pdf: string };
 
@@ -108,13 +109,17 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   write("SAC", 350, y, { font: bold });
   write("Amount", RIGHT - 10, y, { font: bold, right: true });
   y -= 28;
-  const plan = inv.buyer.plan === "gig" ? "Gig Rider plan" : "Corporate plan";
-  write("Electric scooter rental", LEFT + 10, y);
-  write(inv.seller.sac, 350, y);
-  write(money(inv.taxable), RIGHT - 10, y, { right: true });
-  y -= 14;
-  write(`${plan}${inv.purpose === "first" ? ", first month" : ", monthly rent"}`, LEFT + 10, y, { size: 9, color: MUTED });
-  y -= 16;
+  const item = (name: string, note: string, amount: number) => {
+    if (amount <= 0) return;
+    write(name, LEFT + 10, y);
+    write(inv.seller.sac, 350, y);
+    write(money(amount), RIGHT - 10, y, { right: true });
+    write(note, LEFT + 10, y - 14, { size: 9, color: MUTED });
+    y -= 34;
+  };
+  item("Electric scooter rental", inv.purpose === "first" ? "First month" : "Monthly rent", inv.taxable - inv.fee_taxable);
+  item("Onboarding fee", "One time, not refundable", inv.fee_taxable);
+  y += 4;
   rule(y);
   y -= 20;
   const sum = (name: string, amount: number, strong = false) => {
@@ -130,14 +135,6 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   }
   y -= 4;
   sum("Invoice total", total, true);
-
-  if (inv.deposit > 0) {
-    y -= 10;
-    page.drawRectangle({ x: LEFT, y: y - 34, width: RIGHT - LEFT, height: 50, color: rgb(0.91, 0.96, 0.95) });
-    write(`We also received your refundable deposit of ${money(inv.deposit)}. Total received: ${money(total + inv.deposit)}.`, LEFT + 10, y);
-    write("The deposit is not part of this invoice and has no GST.", LEFT + 10, y - 18, { size: 9, color: MUTED });
-    y -= 50;
-  }
 
   y -= 24;
   if (inv.cancelled_at) write("CANCELLED", LEFT, y - 8, { size: 28, font: bold, color: rgb(0.8, 0.1, 0.1) });
@@ -157,7 +154,7 @@ export async function findInvoice(db: SupabaseClient, id: string, user_id?: stri
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const invoice = { ...data, taxable: Number(data.taxable), half_gst: Number(data.half_gst) } as Invoice;
+  const invoice = { ...data, taxable: Number(data.taxable), half_gst: Number(data.half_gst), fee_taxable: Number(data.fee_taxable) } as Invoice;
   return { name: `Zypdrive invoice ${invoice.number.replaceAll("/", "-")}.pdf`, pdf: await invoicePdf(invoice) };
 }
 

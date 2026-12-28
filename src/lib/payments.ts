@@ -10,7 +10,7 @@ export type Payment = {
   paid_on: string;
 };
 
-export const PURPOSES: Record<string, string> = { first: "First month and deposit", rent: "Monthly rent", other: "Other" };
+export const PURPOSES: Record<string, string> = { first: "First month and onboarding fee", rent: "Monthly rent", other: "Other" };
 export const METHODS: Record<string, string> = { upi: "UPI", bank: "Bank transfer", cash: "Cash" };
 
 /** Whole rupees stay whole. Half of an odd GST amount shows as ₹187.50. */

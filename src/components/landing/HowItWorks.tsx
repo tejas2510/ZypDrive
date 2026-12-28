@@ -4,8 +4,8 @@ import { Link } from "react-router-dom";
 
 const steps = [
   {
-    title: "Choose plan & apply",
-    desc: "Tell us about your commute and pick the plan that fits your daily ride.",
+    title: "Apply online",
+    desc: "Tell us about your commute and create your account.",
     Icon: FileText,
   },
   {

@@ -10,24 +10,19 @@ const FAQ = () => {
           <AccordionItem value="item-1">
             <AccordionTrigger>Is there any downpayment?</AccordionTrigger>
             <AccordionContent>
-              No downpayment. You start with a <span className="font-medium">refundable</span> deposit — ₹2,000 on Corporate or ₹3,000 on Gig Rider, subject to the condition of the vehicle — plus your monthly rental in advance: ₹6,000 on Corporate or ₹7,500 on Gig Rider.
+              No downpayment. You pay the first month's rent of ₹6,000 in advance, plus a one-time onboarding fee of ₹2,000. The onboarding fee is not refundable.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-plans">
-            <AccordionTrigger>What plans do you offer?</AccordionTrigger>
+            <AccordionTrigger>What does it cost?</AccordionTrigger>
             <AccordionContent>
-              We offer two plans, both with <span className="font-medium">unlimited km</span>:
-              <ul className="list-disc pl-5 mt-2 space-y-1">
-                <li><span className="font-medium">Corporate</span> — ₹6,000/month<GstNote /> · ₹2,000 refundable deposit. For corporate employees with a valid company ID. Free routine service for the first year (50% discount on actual bills from the 2nd year).</li>
-                <li><span className="font-medium">Gig Rider</span> — ₹7,500/month<GstNote /> · ₹3,000 refundable deposit. Perfect for delivery and gig workers, with <span className="font-medium">all maintenance free</span>.</li>
-              </ul>
-              Deposits are refunded on return, subject to the condition of the vehicle.
+              ₹6,000 a month<GstNote />, with unlimited km, plus a one-time onboarding fee of ₹2,000. It is for corporate employees with a valid company ID. Routine service is free for the first year, and 50% off actual bills from the 2nd year.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-2">
             <AccordionTrigger>Is there a kilometre limit?</AccordionTrigger>
             <AccordionContent>
-              No. Both plans include unlimited km, with no extra-km charges.
+              No. You get unlimited km, with no extra-km charges.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-double-ride">
@@ -51,13 +46,13 @@ const FAQ = () => {
           <AccordionItem value="item-4">
             <AccordionTrigger>Is service included?</AccordionTrigger>
             <AccordionContent>
-              Routine service is included free for the first 12 months on the Corporate plan. From the 2nd year, you get a 50% discount on actual service charges if service is required. On the Gig Rider plan, all maintenance and routine service are free. We'll coordinate convenient service windows for you.
+              Routine service is free for the first 12 months. From the 2nd year, you get a 50% discount on actual service charges if service is required. We'll coordinate convenient service windows for you.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-5">
-            <AccordionTrigger>How does the free trial work?</AccordionTrigger>
+            <AccordionTrigger>How does the 7-day trial work?</AccordionTrigger>
             <AccordionContent>
-              You pay the first month's rent and the deposit before we hand over the scooter. If it isn't for you, return it within 7 days of handover and we refund everything, less the cost of any damage. No questions asked. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
+              You pay the first month's rent and the onboarding fee before we hand over the scooter. If it isn't for you, return it within 7 days of handover and you get your rent back, less the cost of any damage. The onboarding fee is not refundable. If you love the ride, please share your experience and tag us on Facebook, Instagram, LinkedIn or X — and don't forget to like our pages while you're there!
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-6">
@@ -99,7 +94,7 @@ const FAQ = () => {
           <AccordionItem value="item-11">
             <AccordionTrigger>How can I cancel my subscription?</AccordionTrigger>
             <AccordionContent>
-              In the first 7 days, just return the scooter for a full refund, less the cost of any damage. After that, you can cancel by giving 15 days prior notice as per the terms of your selected plan. Your deposit is refunded when you return the scooter, subject to the condition of the vehicle.
+              In the first 7 days, just return the scooter and you get your rent back, less the cost of any damage. After that, you can cancel by giving 15 days' notice. The onboarding fee is not refundable.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-docs">
@@ -110,8 +105,7 @@ const FAQ = () => {
                 <li>Aadhaar card and driving licence, for the online ID check</li>
                 <li>An emergency contact</li>
                 <li>Current address proof, only if you live at a different address from your Aadhaar</li>
-                <li>Corporate plan: your work email, confirmed every 6 months, and your company ID</li>
-                <li>Gig Rider plan: a screenshot of your delivery app profile</li>
+                <li>Your company ID</li>
               </ul>
 
               It's also BYOH — bring your own helmet — and do follow our Facebook, Instagram, X and LinkedIn pages for regular updates.

@@ -30,7 +30,7 @@ for (const file of readdirSync("src", { recursive: true }).filter((f) => /\.tsx?
     if (ts.isImportDeclaration(node)) return;
     if (ts.isJsxText(node)) check(joined(node.text));
     // Other text in the code counts when it reads like a sentence or a label.
-    if (ts.isStringLiteral(node) && /^[A-Z]/.test(node.text) && (/ /.test(node.text) || /^[A-Z][a-z]+[….]?$/.test(node.text)) && !/^(M|L|C)\d/.test(node.text)) check(node.text);
+    if (ts.isStringLiteral(node) && /^[^a-z\s.#/@(\[*&:<%-]/.test(node.text) && (/ /.test(node.text) || /^[A-Z][a-z]+[….]?$/.test(node.text)) && !/^(M|L|C)\d/.test(node.text)) check(node.text);
     if (ts.isCallExpression(node) && node.expression.getText() === "t" && ts.isStringLiteral(node.arguments[0])) check(node.arguments[0].text);
     ts.forEachChild(node, visit);
   };

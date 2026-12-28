@@ -76,7 +76,7 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
           <Switch id="gst" checked={gstOn} disabled={busy} onCheckedChange={(v) => void switchGst(v)} />
         </div>
         <p className="text-sm text-muted-foreground">
-          2.5% CGST and 2.5% SGST, added after any discount and never to the deposit. The website shows "+ 5% GST" next to prices while this is on.
+          2.5% CGST and 2.5% SGST, added to the rent after any discount. The ₹2,000 onboarding fee already includes its GST. The website shows "+ 5% GST" next to prices while this is on.
           Riders who have already paid are not affected. Only collect GST if the business has a GST number.
         </p>
       </Card>

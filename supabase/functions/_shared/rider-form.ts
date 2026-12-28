@@ -2,7 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4
 import { documentsEmail, sendEmail, SITE, TEAM_EMAIL } from "./email.ts";
 
 const BUCKET = "rider-documents";
-const TYPES = ["company_id", "gig_profile", "address_proof"];
+const TYPES = ["company_id", "address_proof"];
 const PHONE = /^[0-9+\-\s()]{10,20}$/;
 
 /**
@@ -22,7 +22,6 @@ export async function riderForm(
     const name = String(body.emergency_name ?? "").trim();
     const emergencyPhone = String(body.emergency_phone ?? "").trim();
     const phone = String(body.phone ?? "").trim();
-    if (!["corporate", "gig"].includes(body.plan)) return { status: 400, error: "Please choose a plan." };
     if (!name || name.length > 100) return { status: 400, error: "Please enter your emergency contact's name." };
     if (!PHONE.test(phone)) return { status: 400, error: "Please enter your phone number." };
     if (!PHONE.test(emergencyPhone)) return { status: 400, error: "Please enter a valid phone number for your emergency contact." };
@@ -30,20 +29,9 @@ export async function riderForm(
       return { status: 400, error: "Your emergency contact needs a different phone number from yours." };
     }
 
-    const [{ data: before }, { data: rent, error: rentError }] = await Promise.all([
-      db.from("rider_details").select("plan").eq("user_id", rider.id).maybeSingle(),
-      db.from("rider_payments").select("started_on, ended_on").eq("user_id", rider.id).maybeSingle(),
-    ]);
-    if (rentError) throw rentError;
-    // With a scooter, changing plan changes the rent, so only the team can do it.
-    const riding = !!rent?.started_on && !rent.ended_on;
-    if (riding && alertTeam && before && before.plan !== body.plan) {
-      return { status: 400, error: "You already have a scooter. To change your plan, call us on +91 91087 21342." };
-    }
     const { error } = await db.from("rider_details").upsert(
       {
         user_id: rider.id,
-        plan: body.plan,
         phone,
         emergency_name: name,
         emergency_phone: emergencyPhone,
@@ -53,15 +41,6 @@ export async function riderForm(
       { onConflict: "user_id" },
     );
     if (error) throw error;
-    if (before && before.plan !== body.plan && !riding) {
-      // A different plan needs different checks, so an approval is cleared. A rejection stays.
-      const { error: decisionError } = await db
-        .from("rider_payments")
-        .update({ decision: null, updated_at: new Date().toISOString() })
-        .eq("user_id", rider.id)
-        .eq("decision", "approved");
-      if (decisionError) throw decisionError;
-    }
     return { status: 200, ok: true };
   }
 
@@ -103,7 +82,7 @@ export async function riderForm(
         TEAM_EMAIL,
         `Documents to check: ${rider.email}`,
         `${rider.email} has uploaded all their documents.\n\nCheck them here: ${SITE}/admin`,
-        documentsEmail(rider.email ?? "", rows[0].plan),
+        documentsEmail(rider.email ?? ""),
       ).catch((e) => console.error("documents team alert failed", e));
     }
     return { status: 200, ok: true };

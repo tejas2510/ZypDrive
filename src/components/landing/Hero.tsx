@@ -32,10 +32,10 @@ const Hero = () => {
 
           <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
             <div className="text-left">
-              {/* Free Trial Highlight */}
+              {/* Trial highlight */}
               <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-gradient-primary text-white mb-4">
                 <span className="text-lg">🎉</span>
-                <span className="font-semibold text-sm md:text-base">FREE TRIAL - 7 DAYS. NO QUESTIONS ASKED!</span>
+                <span className="font-semibold text-sm md:text-base">7-DAY TRIAL. RETURN IT AND GET YOUR RENT BACK!</span>
                 <span className="text-lg">🎉</span>
               </div>
               
@@ -43,16 +43,16 @@ const Hero = () => {
                 Urban Mobility Redefined • Women-first
               </p>
               <h1 className="mt-4 font-heading text-4xl md:text-5xl leading-tight">
-                Electric scooters for working women starting from
+                Electric scooters for working women at
                 <span className="block text-gradient">₹6,000 per month</span>
                 <span className="block text-base font-normal text-muted-foreground"><GstNote /></span>
               </h1>
               <p className="mt-4 text-muted-foreground max-w-prose">
-                Commute with confidence and predictable costs. No downpayment — just a refundable deposit from ₹2,000 (subject to the condition of the vehicle). Unlimited km, charge at home, and free routine service for your first year.
+                Commute with confidence and predictable costs. No downpayment — just your monthly rent and a one-time ₹2,000 onboarding fee, which is not refundable. Unlimited km, charge at home, and free routine service for your first year.
               </p>
               <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Button asChild variant="hero" size="lg">
-                  <a href="#pricing">See plans</a>
+                  <a href="#pricing">See pricing</a>
                 </Button>
                 <Button asChild variant="secondary" size="lg">
                   <a href="#contact">Talk to us</a>

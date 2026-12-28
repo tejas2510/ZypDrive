@@ -1,3 +1,6 @@
+/** @jsxImportSource react */
+// The legal text stays in English, so it skips our translating JSX.
+
 import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
 
@@ -6,14 +9,14 @@ const LINK = "text-primary hover:underline";
 const sections = [
   {
     title: "1. If we cannot approve you",
-    body: <p>You pay before our final check. If we cannot approve you after that, we refund everything you paid.</p>,
+    body: <p>You pay before our final check. If we cannot approve you after that, we refund everything you paid, including the onboarding fee.</p>,
   },
   {
     title: "2. In the first 7 days",
     body: (
       <p>
-        Return the scooter within 7 days of handover and we refund everything you paid, less the cost of any damage. You do not
-        need to give notice or a reason.
+        Return the scooter within 7 days of handover and we refund your first month's rent, less the cost of any damage. You
+        do not need to give notice or a reason.
       </p>
     ),
   },
@@ -28,11 +31,11 @@ const sections = [
     ),
   },
   {
-    title: "4. Your deposit",
+    title: "4. The onboarding fee",
     body: (
       <p>
-        We refund your deposit when you return the scooter, charger and papers. We first take off the cost of any damage or
-        missing items, unpaid rent and traffic fines, and tell you what we took off and why. Normal wear is not damage.
+        The one-time ₹2,000 onboarding fee is not refundable once we hand over the scooter, also when you return it in the
+        first 7 days or cancel later.
       </p>
     ),
   },

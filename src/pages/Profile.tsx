@@ -15,7 +15,6 @@ import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
-import WorkEmailCard from "@/components/WorkEmailCard";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -77,7 +76,6 @@ export default function Profile() {
   const step = progress && currentStep(progress);
   const position = progress && stepPosition(progress);
   const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
-  const emailExpired = step === "done" && progress?.work_email_status === "expired";
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -122,7 +120,7 @@ export default function Profile() {
             </p>
           </Notice>
         )}
-        {step === "done" && !emailExpired && (
+        {step === "done" && (
           <Notice title={progress?.ended_on ? "You have returned your scooter" : progress?.started_on ? "You're all set" : "Congratulations! You're approved"}>
             {progress?.ended_on ? (
               <p className="text-muted-foreground">Thank you for riding with Zypdrive.</p>
@@ -149,16 +147,14 @@ export default function Profile() {
         )}
         {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
         {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} />}
-        {(step === "email" || emailExpired) && <WorkEmailCard onChange={loadProgress} />}
 
         {user && <PaymentsCard />}
         {user && <InvoicesCard />}
         {user && <HandoverCard />}
 
-        {user && step && ["email", "kyc-wait", "pay", "check", "done"].includes(step) && (
-          <Fold title="My plan and documents">
+        {user && step && ["kyc-wait", "pay", "check", "done"].includes(step) && (
+          <Fold title="My details and documents">
             <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} />
-            {step !== "email" && !emailExpired && progress?.plan === "corporate" && <WorkEmailCard onChange={loadProgress} />}
           </Fold>
         )}
 

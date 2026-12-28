@@ -1,42 +1,17 @@
 import { t } from "@/i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import GstNote from "@/components/GstNote";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info, Building2, Briefcase, ShieldCheck, Wallet, RefreshCw, Infinity as InfinityIcon } from "lucide-react";
+import { Info, Building2, ShieldCheck, Wallet, RefreshCw, Infinity as InfinityIcon } from "lucide-react";
 
 const AVERAGE_SCOOTER_SPEED_KMPH = 20;
 
-type PlanId = "corporate" | "gig";
-
-const PLANS: Record<PlanId, {
-  id: PlanId;
-  name: string;
-  tagline: string;
-  price: number;
-  deposit: number;
-  Icon: typeof Briefcase;
-}> = {
-  corporate: {
-    id: "corporate",
-    name: "Corporate",
-    tagline: "For corporate employees with a valid company ID",
-    price: 6000,
-    deposit: 2000,
-    Icon: Building2,
-  },
-  gig: {
-    id: "gig",
-    name: "Gig Rider",
-    tagline: "Built for delivery & gig workers",
-    price: 7500,
-    deposit: 3000,
-    Icon: Briefcase,
-  },
-};
+const PRICE = 6000;
+const FEE = 2000;
 
 function formatMinutes(totalMins: number) {
   const hrs = Math.floor(totalMins / 60);
@@ -46,81 +21,55 @@ function formatMinutes(totalMins: number) {
   return mins > 0 ? `${hours} ${t("{n} min", { n: mins })}` : hours;
 }
 
-const PlanCard = ({ plan }: { plan: typeof PLANS[PlanId] }) => {
-  const { Icon } = plan;
-  return (
-    <Card className="p-5 md:p-7 flex flex-col justify-between card-hover">
-      <div>
-        <div className="flex items-center gap-2">
-          <div className="h-9 w-9 rounded-lg bg-primary/10 grid place-items-center">
-            <Icon className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h3 className="font-heading text-lg md:text-xl leading-tight">{plan.name}</h3>
-            <p className="text-xs text-muted-foreground">{plan.tagline}</p>
-          </div>
+const PlanCard = () => (
+  <Card className="p-5 md:p-7 flex flex-col justify-between card-hover">
+    <div>
+      <div className="flex items-center gap-2">
+        <div className="h-9 w-9 rounded-lg bg-primary/10 grid place-items-center">
+          <Building2 className="w-5 h-5 text-primary" />
         </div>
-
-        <div className="mt-5 flex items-end gap-2">
-          <span className="text-3xl md:text-4xl font-heading">₹{plan.price.toLocaleString()}</span>
-          <span className="text-muted-foreground mb-1 text-sm">/ month<GstNote /></span>
+        <div>
+          <h3 className="font-heading text-lg md:text-xl leading-tight">Zypdrive subscription</h3>
+          <p className="text-xs text-muted-foreground">For corporate employees with a valid company ID</p>
         </div>
-        <div className="text-xs text-muted-foreground mt-1.5">
-          + ₹{plan.deposit.toLocaleString()} refundable deposit
-          <span className="text-foreground/70"> (subject to the condition of the vehicle)</span>
-        </div>
-
-        <ul className="mt-5 space-y-2.5 text-sm">
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" />
-            Unlimited km — no extra-km charges
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" />
-            {plan.id === "gig" ? "All maintenance & routine service free" : "Free routine service for the first year"}
-          </li>
-
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" />
-            Charge at home only as required
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" />
-            Monthly rental in advance
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary inline-block" /> 7-day free trial
-          </li>
-        </ul>
       </div>
-      <Button variant="hero" size="lg" className="mt-6 w-full" asChild>
-        <a href="#contact">Get started</a>
-      </Button>
-    </Card>
-  );
-};
 
-const PLAN_DEFAULTS: Record<PlanId, { days: number; kmsPerDay: number }> = {
-  corporate: { days: 30, kmsPerDay: 40 },
-  gig: { days: 30, kmsPerDay: 80 },
-};
+      <div className="mt-5 flex items-end gap-2">
+        <span className="text-3xl md:text-4xl font-heading">₹{PRICE.toLocaleString("en-IN")}</span>
+        <span className="text-muted-foreground mb-1 text-sm">/ month<GstNote /></span>
+      </div>
+      <div className="text-sm text-muted-foreground mt-1.5">
+        + ₹{FEE.toLocaleString("en-IN")} one-time onboarding fee, not refundable
+      </div>
+
+      <ul className="mt-5 space-y-2.5 text-sm">
+        {[
+          "Unlimited km — no extra-km charges",
+          "Free routine service for the first year",
+          "Charge at home only as required",
+          "Monthly rental in advance",
+          "7-day trial: return it and get your rent back",
+        ].map((point) => (
+          <li key={point} className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary inline-block" />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <Button variant="hero" size="lg" className="mt-6 w-full" asChild>
+      <a href="#contact">Get started</a>
+    </Button>
+  </Card>
+);
 
 const Pricing = () => {
-  const [planId, setPlanId] = useState<PlanId>("corporate");
-  const plan = PLANS[planId];
-
-  const [days, setDays] = useState(PLAN_DEFAULTS.corporate.days);
-  const [kmsPerDay, setKmsPerDay] = useState(PLAN_DEFAULTS.corporate.kmsPerDay);
+  const [days, setDays] = useState(30);
+  const [kmsPerDay, setKmsPerDay] = useState(40);
   const [petrolMileage, setPetrolMileage] = useState(40); // km/l for petrol scooter/bike
   const [petrolPrice, setPetrolPrice] = useState(105); // ₹/l
   const [bikeEmi, setBikeEmi] = useState(3500); // ₹/month EMI for owning a petrol 2-wheeler
   const [maintenance, setMaintenance] = useState(400); // ₹/month maintenance for petrol 2-wheeler
-
-  useEffect(() => {
-    const defaults = PLAN_DEFAULTS[planId];
-    setDays(defaults.days);
-    setKmsPerDay(defaults.kmsPerDay);
-  }, [planId]);
 
   const results = useMemo(() => {
     const totalKm = kmsPerDay * days;
@@ -141,24 +90,20 @@ const Pricing = () => {
     return { petrolFuel, emi, maint, petrolTotal, savedPerMonthMins };
   }, [days, kmsPerDay, petrolMileage, petrolPrice, bikeEmi, maintenance]);
 
-  const isGig = plan.id === "gig";
-
   return (
     <section id="pricing" className="py-14 md:py-20 bg-secondary/50">
       <div className="container mx-auto px-4">
         <h2 className="font-heading text-3xl md:text-4xl text-center">Simple pricing</h2>
         <p className="text-center text-muted-foreground mt-2 max-w-xl mx-auto">
-          Pick the plan that fits your routine. Transparent pricing, free routine service for the first year.
+          One plan, one price. Free routine service for the first year.
         </p>
 
-        <div className="grid md:grid-cols-2 gap-6 mt-12 max-w-4xl mx-auto">
-          <PlanCard plan={PLANS.corporate} />
-          <PlanCard plan={PLANS.gig} />
+        <div className="mt-12 max-w-md mx-auto">
+          <PlanCard />
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-4 max-w-2xl mx-auto">
-          The Corporate plan needs a confirmed work email and a valid company ID. Deposits are refunded when you return the scooter, subject to
-          the condition of the vehicle.
+          You need a valid company ID. The onboarding fee is paid once, with your first month's rent.
         </p>
 
         {/* Calculator */}
@@ -170,22 +115,6 @@ const Pricing = () => {
                 <p className="text-sm text-muted-foreground">
                   Compare a Zypdrive subscription with running a petrol scooter/bike.
                 </p>
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                {(Object.keys(PLANS) as PlanId[]).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setPlanId(id)}
-                    className={`text-xs px-3 py-1.5 rounded-full border transition ${
-                      planId === id
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-background hover:bg-secondary border-border text-muted-foreground"
-                    }`}
-                  >
-                    {PLANS[id].name}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -209,9 +138,7 @@ const Pricing = () => {
                   </Tooltip>
                 </div>
                 <Input id="kms" type="number" min={0} max={200} value={kmsPerDay} onChange={(e) => setKmsPerDay(Number(e.target.value))} />
-                {!isGig && (
-                  <div className="text-xs text-muted-foreground mt-1">Public transport typically takes ~4× longer.</div>
-                )}
+                <div className="text-xs text-muted-foreground mt-1">Public transport typically takes ~4× longer.</div>
               </div>
 
               <div>
@@ -238,8 +165,8 @@ const Pricing = () => {
 
             <div className="mt-5 grid grid-cols-2 gap-4">
               <Card className="p-3 md:p-4 bg-primary/5 border-primary/20">
-                <div className="text-muted-foreground text-xs">Zypdrive — {plan.name} (month)</div>
-                <div className="text-xl md:text-2xl font-heading text-primary">₹{plan.price.toLocaleString()}<span className="text-sm font-normal"><GstNote /></span></div>
+                <div className="text-muted-foreground text-xs">Zypdrive (month)</div>
+                <div className="text-xl md:text-2xl font-heading text-primary">₹{PRICE.toLocaleString("en-IN")}<span className="text-sm font-normal"><GstNote /></span></div>
               </Card>
               <Card className="p-3 md:p-4 bg-background">
                 <div className="text-muted-foreground text-xs">Petrol + maintenance + EMI (month)</div>
@@ -251,12 +178,10 @@ const Pricing = () => {
 
             </div>
 
-            {!isGig && (
-              <Card className="mt-4 p-3 md:p-4 bg-primary/5 border-primary/20">
-                <div className="text-muted-foreground text-xs">Time saved per month</div>
-                <div className="text-2xl md:text-3xl font-heading text-primary">{formatMinutes(results.savedPerMonthMins)}</div>
-              </Card>
-            )}
+            <Card className="mt-4 p-3 md:p-4 bg-primary/5 border-primary/20">
+              <div className="text-muted-foreground text-xs">Time saved per month</div>
+              <div className="text-2xl md:text-3xl font-heading text-primary">{formatMinutes(results.savedPerMonthMins)}</div>
+            </Card>
 
             <p className="mt-4 text-xs text-muted-foreground">
               Estimates vary by route & traffic. Home charging adds roughly ₹8–10 a day.
@@ -279,8 +204,8 @@ const Pricing = () => {
               },
               {
                 Icon: Wallet,
-                title: "Refundable deposit",
-                body: "₹2,000 on Corporate, ₹3,000 on Gig Rider. Refunded on return, subject to the condition of the vehicle.",
+                title: "One-time onboarding fee",
+                body: "₹2,000, paid once with your first month's rent. It is not refundable.",
               },
               {
                 Icon: RefreshCw,

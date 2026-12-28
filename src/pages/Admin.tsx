@@ -8,7 +8,7 @@ import Coupons, { type Coupon } from "@/components/admin/Coupons";
 import Invoices, { type InvoiceLine } from "@/components/admin/Invoices";
 import PaymentSettings, { type PaymentDetails } from "@/components/admin/PaymentSettings";
 import RiderPanel from "@/components/admin/RiderPanel";
-import { isSamePerson, PLAN_NAMES, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
+import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import { KycStatusPill } from "@/components/KycStatusPill";
 import {
@@ -29,7 +29,6 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -40,7 +39,6 @@ type Overview = {
   coupons: Coupon[];
   payment_settings: (PaymentDetails & RentSettings) | null;
   rents: Pick<Rider, "user_id" | "ended_on" | "next_due" | "days_late" | "rent_due" | "monthly" | "reminded_at">[];
-  companies: { domain: string; status: string; created_at: string }[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
   didit_balance?: number | null;
@@ -49,8 +47,6 @@ type Overview = {
 
 // Didit's list price for licence, Aadhaar, selfie, face match and device check.
 const DIDIT_CHECK_PRICE = 0.48;
-
-const COMPANY_ORDER = ["pending", "approved", "blocked"];
 
 /** Second login step. Shown only to admins, and the server refuses admin requests without it. */
 function TwoStep({ onDone }: { onDone: () => void }) {
@@ -185,9 +181,7 @@ export default function Admin() {
   const waiting = (r: Rider) => riderStatus(r).color === "orange";
   // Riders waiting for our team come first, and those who have paid before the rest.
   const urgency = (r: Rider) => (waiting(r) ? (r.first_paid || r.payment_claimed ? 2 : 1) : 0);
-  const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) => `${r.login_email} ${r.work_email ?? ""} ${r.phone ?? ""}`.toLowerCase().includes(q));
-  const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
-  const pending = companies.filter((c) => c.status === "pending").length;
+  const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) => `${r.login_email} ${r.phone ?? ""}`.toLowerCase().includes(q));
   const rider = data.riders.find((r) => r.user_id === openId);
   const pay = data.payment_settings;
   const late = data.rents.filter((r) => (r.days_late ?? 0) > 0).length;
@@ -218,7 +212,6 @@ export default function Admin() {
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="riders">Riders ({data.riders.length}{data.riders.some(waiting) && `, ${data.riders.filter(waiting).length} to check`})</TabsTrigger>
           <TabsTrigger value="rent">Rent{late > 0 && ` (${late} late)`}</TabsTrigger>
-          <TabsTrigger value="companies">Companies{pending > 0 && ` (${pending} to check)`}</TabsTrigger>
           <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
           <TabsTrigger value="invoices">Invoices ({data.invoices.length})</TabsTrigger>
           <TabsTrigger value="pay">Payment details</TabsTrigger>
@@ -241,7 +234,6 @@ export default function Admin() {
                 <TableHead>Status</TableHead>
                 <TableHead>ID check</TableHead>
                 <TableHead>Documents</TableHead>
-                <TableHead>Work email</TableHead>
                 <TableHead>Payment</TableHead>
                 <TableHead>Last sign-in</TableHead>
                 <TableHead />
@@ -253,7 +245,6 @@ export default function Admin() {
                   <TableCell>
                     {r.login_email}
                     {r.login_blocked && <span className="ml-2 text-xs text-destructive">Login blocked</span>}
-                    {r.plan && <div className="text-xs text-muted-foreground">{PLAN_NAMES[r.plan]}</div>}
                     {data.same_person.filter((m) => m.user_id === r.user_id && isSamePerson(m)).map((m) => (
                       <div key={m.other_id} className="text-xs text-destructive">Same person as {m.other_email}</div>
                     ))}
@@ -261,10 +252,6 @@ export default function Admin() {
                   <TableCell><RiderStatusPill rider={r} /></TableCell>
                   <TableCell><KycStatusPill status={r.kyc_status ?? "Not Started"} /></TableCell>
                   <TableCell>{{ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status]}</TableCell>
-                  <TableCell>
-                    {r.work_email ?? "—"}
-                    {r.work_email && <div className="text-xs text-muted-foreground">{r.work_email_status}</div>}
-                  </TableCell>
                   <TableCell>
                     {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? <span className="text-destructive">{`${rupees(r.rent_due)} ${dueText(r.days_late!)}`}</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}
                     {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
@@ -280,35 +267,6 @@ export default function Admin() {
         <TabsContent value="rent">
           {/* The server lists the latest payers first. */}
           <Rents riders={data.rents.flatMap((t) => data.riders.find((r) => r.user_id === t.user_id) ?? [])} settings={pay} open={setOpenId} onChange={load} />
-        </TabsContent>
-
-        <TabsContent value="companies">
-          <Table>
-            <TableHeader>
-              <TableRow><TableHead>Company domain</TableHead><TableHead>Added</TableHead><TableHead>Status</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {companies.map((c) => (
-                <TableRow key={c.domain}>
-                  <TableCell>{c.domain}</TableCell>
-                  <TableCell>{when(c.created_at)}</TableCell>
-                  <TableCell>
-                    <Select
-                      value={c.status}
-                      onValueChange={(value) =>
-                        void run({ action: "set_company", domain: c.domain, value }, `${c.domain} is now ${value}`)
-                      }
-                    >
-                      <SelectTrigger className="w-36" aria-label={`Status of ${c.domain}`}><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {COMPANY_ORDER.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         </TabsContent>
 
         <TabsContent value="coupons">

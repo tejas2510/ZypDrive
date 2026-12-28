@@ -1,3 +1,6 @@
+/** @jsxImportSource react */
+// The legal text stays in English, so it skips our translating JSX.
+
 import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
 
@@ -26,8 +29,7 @@ const sections = [
           <li>Aadhaar card and driving licence, for the online ID check</li>
           <li>An emergency contact</li>
           <li>Current address proof, only if you live at a different address from your Aadhaar</li>
-          <li>Corporate plan: your work email, confirmed every 6 months, and your company ID</li>
-          <li>Gig Rider plan: a screenshot of your delivery app profile</li>
+          <li>Your company ID</li>
           <li>Your own helmet (BYOH — bring your own helmet)</li>
           <li>
             Follow our Facebook, Instagram, X and LinkedIn pages for regular updates
@@ -38,25 +40,22 @@ const sections = [
   },
 
   {
-    title: "3. Refundable deposit and monthly rentals",
+    title: "3. Onboarding fee and monthly rentals",
     body: (
       <ul className="list-disc pl-5 space-y-1">
         <li>
-          A refundable deposit —{" "}
-          <span className="font-medium text-foreground">₹2,000 (Corporate) / ₹3,000 (Gig Rider)</span> — is payable at the time of joining.
-          It is refunded when the vehicle is returned,{" "}
-          <span className="font-medium text-foreground">subject to the condition of the vehicle</span>.
+          A one-time onboarding fee of <span className="font-medium text-foreground">₹2,000</span> is payable at the time of
+          joining, with the first month's rental. It is{" "}
+          <span className="font-medium text-foreground">not refundable</span>, except when we cannot approve you.
         </li>
         <li>
-          The monthly rental is <span className="font-medium text-foreground">₹6,000</span> on the
-          Corporate plan, for corporate employees with a valid company ID, and{" "}
-          <span className="font-medium text-foreground">₹7,500</span> on the Gig Rider plan. Rentals are payable in
-          advance and may be revised in line with operational costs. If the agreement is cancelled,
-          the advance rental for the unused portion is non-refundable, except during the 7-day free trial.
+          The monthly rental is <span className="font-medium text-foreground">₹6,000</span>, for corporate employees with a
+          valid company ID. Rentals are payable in advance and may be revised in line with operational costs. If the agreement
+          is cancelled, the advance rental for the unused portion is non-refundable, except during the 7-day trial.
         </li>
         <li>
-          GST at 5% (2.5% CGST and 2.5% SGST) is added to the rental where it applies, and never to the deposit. You see the full amount
-          before you pay.
+          GST at 5% (2.5% CGST and 2.5% SGST) is added to the rental where it applies. The onboarding fee already includes its
+          GST. You see the full amount before you pay.
         </li>
         <li>
           You can pay once your online ID check has passed and your documents are uploaded. We check your
@@ -64,20 +63,17 @@ const sections = [
           <span className="font-medium text-foreground">everything you paid</span>.
         </li>
         <li>
-          <span className="font-medium text-foreground">7-day free trial:</span> you pay the first month's rental
-          and the deposit before handover. If you return the vehicle within 7 days of handover, we refund everything
-          you paid, less the cost of any damage. No notice is needed.
+          <span className="font-medium text-foreground">7-day trial:</span> you pay the first month's rental and the
+          onboarding fee before handover. If you return the vehicle within 7 days of handover, we refund the rental, less the
+          cost of any damage. The onboarding fee is not refunded. No notice is needed.
         </li>
         <li>
-          Both plans include <span className="font-medium text-foreground">unlimited kilometres</span>. There
+          You get <span className="font-medium text-foreground">unlimited kilometres</span>. There
           is no extra charge per km.
         </li>
         <li>
           Routine service is <span className="font-medium text-foreground">free for the first 12
-          months</span> on the Corporate plan. From the 2nd year, a 50% discount applies on
-          actual service charges. On the{" "}
-          <span className="font-medium text-foreground">Gig Rider</span> plan, all maintenance and
-          routine service are free.
+          months</span>. From the 2nd year, a 50% discount applies on actual service charges.
         </li>
 
       </ul>
@@ -198,9 +194,9 @@ const sections = [
     title: "11. Cancellation",
     body: (
       <p>
-        After the 7-day free trial, all cancellations require a{" "}
-        <span className="font-medium text-foreground">15 days notice period</span>. The deposit is refunded when the
-        vehicle is returned, subject to the condition of the vehicle. See{" "}
+        After the 7-day trial, all cancellations require a{" "}
+        <span className="font-medium text-foreground">15 days notice period</span>. The onboarding fee is
+        not refunded. See{" "}
         <Link className="text-primary hover:underline" to="/refunds">refunds and cancellation</Link>.
       </p>
     ),

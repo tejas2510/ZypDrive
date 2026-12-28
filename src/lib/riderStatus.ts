@@ -1,8 +1,8 @@
 export type RiderState = {
   kyc_status: string | null;
+  /** Empty until they fill in their details. */
   plan: string | null;
   documents_status: string;
-  work_email_status: string | null;
   decision: string | null;
   payment_blocked: boolean;
   first_paid?: boolean;
@@ -28,13 +28,10 @@ export function riderStatus(r: RiderState): RiderStatus {
   if (r.decision === "rejected") return { color: "red", label: "Rejected" };
   const kyc = r.kyc_status ?? "Not Started";
   if (KYC_FAILED.includes(kyc) || r.documents_status === "rejected") return { color: "red", label: "Action needed" };
-  const everythingIn =
-    kyc === "Approved" &&
-    HANDED_IN.includes(r.documents_status) &&
-    (r.plan === "gig" || HANDED_IN.includes(r.work_email_status ?? ""));
+  const everythingIn = kyc === "Approved" && HANDED_IN.includes(r.documents_status);
   if (everythingIn) {
     return { color: "orange", label: r.first_paid || r.payment_claimed ? "Paid, waiting for our check" : r.payment_blocked ? "Payment on hold" : "Ready to pay" };
   }
-  if (kyc === "Not Started" && !r.plan && !r.work_email_status) return { color: "red", label: "Not verified" };
+  if (kyc === "Not Started" && !r.plan) return { color: "red", label: "Not verified" };
   return { color: "yellow", label: "In progress" };
 }

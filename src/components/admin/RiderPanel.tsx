@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { dueText, rupees } from "@/lib/payments";
 import { cn } from "@/lib/utils";
-import { isSamePerson, PLAN_NAMES, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
+import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 
 type RiderDocument = {
   type: string;
@@ -74,17 +74,6 @@ function checklist(r: Rider): Item[] {
       }[r.documents_status] ?? { state: "rider" as const, note: "Waiting for the rider" }),
     },
   ];
-  if (r.plan !== "gig") {
-    const status = r.work_email_status;
-    items.push({
-      title: "Work email",
-      ...(status === "approved"
-        ? { state: "ok" as const, note: `${r.work_email}, confirm again by ${when(r.reverify_by)}` }
-        : status === "pending"
-          ? { state: "you" as const, note: `${r.work_email}. Approve the company in the Companies tab` }
-          : { state: status ? ("bad" as const) : ("rider" as const), note: status ? `${r.work_email}, ${status}` : "Waiting for the rider" }),
-    });
-  }
   items.push({
     title: "First payment",
     tab: "payments",
@@ -213,7 +202,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
           <DialogTitle className="break-all">{rider.login_email}</DialogTitle>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <RiderStatusPill rider={rider} />
-            <DialogDescription>{rider.plan ? PLAN_NAMES[rider.plan] : "No plan chosen yet"}</DialogDescription>
+            <DialogDescription>Joined {when(rider.signed_up_at)}</DialogDescription>
           </div>
         </DialogHeader>
         <div className="-mx-1 overflow-x-auto px-1">
@@ -324,7 +313,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
               {rider.first_month !== null && (
                 <Fact name="Price">
                   {price(rider)}<br />
-                  <span className="font-normal text-muted-foreground">{rupees(rider.deposit)} deposit{rider.coupon_code && `, code ${rider.coupon_code}`}</span>
+                  <span className="font-normal text-muted-foreground">{rupees(rider.fee)} onboarding fee{!!rider.fee_off && ` after ${rupees(rider.fee_off)} off`}{rider.coupon_code && `, code ${rider.coupon_code}`}</span>
                 </Fact>
               )}
             </dl>

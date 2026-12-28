@@ -27,7 +27,6 @@ const corsHeaders = {
 };
 
 const KYC_STATUSES = ["Not Started", "In Review", "Approved", "Declined"];
-const COMPANY_STATUSES = ["pending", "approved", "blocked"];
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -114,14 +113,13 @@ Deno.serve(async (req) => {
     };
 
     const body = await req.json().catch(() => ({}));
-    const { action, user_id, domain, value, type, path, reason, coupon, payment, settings } = body;
+    const { action, user_id, value, type, path, reason, coupon, payment, settings } = body;
 
     if (action === "overview") {
       const balance = diditBalance();
       // shortcut: newest 1,000 riders and invoices, and 200 messages and log lines, add paging when there are more
       const results = await Promise.all([
         db.rpc("admin_riders"),
-        db.from("company_domains").select("domain, status, created_at").order("created_at", { ascending: false }),
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
@@ -131,16 +129,8 @@ Deno.serve(async (req) => {
         db.rpc("admin_rents"),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines, coupons, payment_settings, same_person, invoices, rents] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance });
-    }
-
-    if (action === "set_company") {
-      if (typeof domain !== "string" || !COMPANY_STATUSES.includes(value)) return json({ error: "bad_request" }, 400);
-      await log(action, domain, value);
-      const { error } = await db.from("company_domains").update({ status: value }).eq("domain", domain);
-      if (error) throw error;
-      return json({ ok: true });
+      const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents] = results.map((r) => r.data);
+      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance });
     }
 
     if (action === "add_coupon") {
@@ -149,32 +139,34 @@ Deno.serve(async (req) => {
       const lastDay = c.last_day || null;
       if (code.length < 4 || code.length > 20) return json({ error: "A code needs 4 to 20 letters or numbers." }, 400);
       const percent = c.unit === "percent";
-      if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > (percent ? 100 : 5999)) {
-        return json({ error: percent ? "The discount must be between 1% and 100%." : "The discount must be between ₹1 and ₹5,999 a month." }, 400);
+      const appliesTo = c.applies_to ?? "rent";
+      if (!["rent", "fee", "both"].includes(appliesTo)) return json({ error: "bad_request" }, 400);
+      // The onboarding fee is ₹2,000. 100% off everything would leave no first payment to confirm.
+      const most = percent ? (appliesTo === "both" ? 99 : 100) : appliesTo === "rent" ? 5999 : 2000;
+      if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > most) {
+        return json({ error: `The discount must be between ${percent ? `1% and ${most}%` : `₹1 and ₹${most.toLocaleString("en-IN")}`}.` }, 400);
       }
       if (!Number.isInteger(c.max_riders) || c.max_riders < 1 || c.max_riders > 100000) {
         return json({ error: "Enter how many riders can use it." }, 400);
       }
       const onlyEmail = String(c.only_email ?? "").trim().toLowerCase() || null;
-      const onlyPlan = c.only_plan || null;
       if (
         typeof c.every_month !== "boolean" ||
-        (lastDay && !/^\d{4}-\d{2}-\d{2}$/.test(lastDay)) ||
-        (onlyPlan && !["corporate", "gig"].includes(onlyPlan))
+        (lastDay && !/^\d{4}-\d{2}-\d{2}$/.test(lastDay))
       ) {
         return json({ error: "bad_request" }, 400);
       }
       if (onlyEmail && !onlyEmail.includes("@")) return json({ error: "Please check the rider's email." }, 400);
       const discount = percent ? `${c.amount}%` : `₹${c.amount}`;
-      await log(action, code, `${discount} off ${c.every_month ? "every month" : "the first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
+      await log(action, code, `${discount} off ${{ rent: "the rent", fee: "the onboarding fee", both: "the rent and the onboarding fee" }[appliesTo as string]}${appliesTo === "fee" ? "" : c.every_month ? ", every month" : ", first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
       const { error } = await db.from("coupons").insert({
         code,
         rupees_off: percent ? null : c.amount,
         percent_off: percent ? c.amount : null,
-        every_month: c.every_month,
+        every_month: appliesTo !== "fee" && c.every_month,
+        applies_to: appliesTo,
         max_riders: c.max_riders,
         only_email: onlyEmail,
-        only_plan: onlyPlan,
         last_day: lastDay,
       });
       if (error?.code === "23505") return json({ error: `${code} already exists. Please choose another code.` }, 400);
@@ -336,7 +328,7 @@ Deno.serve(async (req) => {
         const [details, documents] = await Promise.all([
           db
             .from("rider_details")
-            .select("plan, phone, emergency_name, emergency_phone, address_differs")
+            .select("phone, emergency_name, emergency_phone, address_differs")
             .eq("user_id", rider.id)
             .maybeSingle(),
           db.from("rider_documents").select("type, status, reason").eq("user_id", rider.id),
@@ -619,7 +611,6 @@ Deno.serve(async (req) => {
           const { data: rows, error: rowError } = await db.rpc("admin_riders").eq("user_id", rider.id);
           if (rowError) throw rowError;
           const r = rows[0];
-          if (r.plan) items.push(["Plan", r.plan === "gig" ? "Gig Rider" : "Corporate"]);
           items.push(["Payment received", `₹${r.paid_total.toLocaleString("en-IN")}`]);
           items.push(["Your month starts", "The day you get your scooter"]);
           if (r.later_months !== null) {

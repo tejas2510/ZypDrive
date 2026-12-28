@@ -8,9 +8,6 @@ export type Rider = {
   login_blocked: boolean;
   kyc_status: string | null;
   kyc_reason: string | null;
-  work_email: string | null;
-  work_email_status: string | null;
-  reverify_by: string | null;
   can_pay: boolean;
   first_paid: boolean;
   payment_claimed: boolean;
@@ -32,8 +29,10 @@ export type Rider = {
   later_gst: number | null;
   first_due: number | null;
   later_months: number | null;
-  deposit: number | null;
+  fee: number | null;
+  fee_off: number | null;
   coupon_code: string | null;
+  /** Empty until they fill in their details. */
   plan: string | null;
   phone: string | null;
   emergency_name: string | null;
@@ -54,14 +53,11 @@ export type SamePerson = {
 export type Action = {
   action: string;
   user_id?: string;
-  domain?: string;
   value?: string | boolean;
   type?: string;
   path?: string;
   reason?: string;
 };
-
-export const PLAN_NAMES: Record<string, string> = { corporate: "Corporate", gig: "Gig Rider" };
 
 export const price = (r: Rider) => {
   const first = (r.first_month ?? 0) + (r.first_gst ?? 0);

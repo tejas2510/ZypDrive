@@ -1,3 +1,6 @@
+/** @jsxImportSource react */
+// The legal text stays in English, so it skips our translating JSX.
+
 import LegalPage from "@/components/LegalPage";
 
 const LIST = "list-disc pl-5 space-y-1";
@@ -23,7 +26,7 @@ const sections = [
           Your ID check: photos of your driving licence and Aadhaar, a selfie or short video, the details read from them,
           and information about the device and internet connection you used
         </li>
-        <li>Your company ID and work email, or your delivery app profile, and proof of address if we need it</li>
+        <li>Your company ID, and proof of address if we need it</li>
         <li>What you paid, when, how, and the payment ID. We do not ask for your UPI PIN, card or bank password</li>
         <li>Photos of the scooter at handover and copies of the papers you sign</li>
         <li>Messages you send us</li>

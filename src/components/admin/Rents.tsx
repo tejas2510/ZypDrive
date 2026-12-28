@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { call } from "@/components/admin/api";
-import { PLAN_NAMES, when, type Rider } from "@/components/admin/riders";
+import { when, type Rider } from "@/components/admin/riders";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -141,7 +141,7 @@ export default function Rents({ riders, settings, open, onChange }: {
                 <TableRow key={r.user_id}>
                   <TableCell>
                     {r.login_email}
-                    <div className="text-xs text-muted-foreground">{[r.plan && PLAN_NAMES[r.plan], r.phone].filter(Boolean).join(", ")}</div>
+                    <div className="text-xs text-muted-foreground">{r.phone}</div>
                   </TableCell>
                   <TableCell>
                     {r.payment_claimed ? (

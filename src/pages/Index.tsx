@@ -26,7 +26,7 @@ const Index = () => {
       '@type': 'Offer',
       price: '6000',
       priceCurrency: 'INR',
-      description: 'Monthly subscription starting at ₹6,000 (Corporate plan) with unlimited km, no downpayment, free routine service in year 1',
+      description: 'Monthly subscription at ₹6,000 with unlimited km, no downpayment, free routine service in year 1',
     },
   };
 
@@ -39,7 +39,7 @@ const Index = () => {
         name: 'Is there any downpayment?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'No, you can start from ₹6,000 per month on the Corporate plan with no downpayment — only a ₹2,000 refundable deposit, subject to the condition of the vehicle.',
+          text: 'No. You pay ₹6,000 per month in advance, plus a one-time ₹2,000 onboarding fee that is not refundable.',
         },
       },
       {
@@ -47,7 +47,7 @@ const Index = () => {
         name: 'Is there a kilometre limit?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'No. Both plans include unlimited km, with no extra-km charges.',
+          text: 'No. You get unlimited km, with no extra-km charges.',
         },
       },
       {
@@ -63,7 +63,7 @@ const Index = () => {
         name: 'Is service included?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Routine service is free for the first 12 months on the Corporate plan, with a 50% discount on actual service charges from the 2nd year. On the Gig Rider plan, all maintenance and routine service are free.',
+          text: 'Routine service is free for the first 12 months, with a 50% discount on actual service charges from the 2nd year.',
         },
       },
     ],
