@@ -72,13 +72,15 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Riders use this as it is. In /admin, `team` sends everything through the admin server function instead. */
-export default function DocumentsCard({ userId, onChange, team }: { userId: string; onChange: () => void; team?: Call }) {
+export default function DocumentsCard({ userId, onChange, team, heading = true }: { userId: string; onChange: () => void; team?: Call; heading?: boolean }) {
   const words = team ? WORDS.team : WORDS.rider;
   const [saved, setSaved] = useState<Details | null>();
   const [form, setForm] = useState<Partial<Details>>({});
   const [editing, setEditing] = useState(false);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [busy, setBusy] = useState<string>();
+  // A file already sent stays out of the way unless they ask to swap it.
+  const [replacing, setReplacing] = useState<string>();
 
   const call = useCallback<Call>((body) => (team ? team({ ...body, user_id: userId }) : callAsRider(body)), [team, userId]);
 
@@ -127,6 +129,7 @@ export default function DocumentsCard({ userId, onChange, team }: { userId: stri
       if (error) throw new Error("The upload failed. Please check your connection and try again.");
       await call({ action: "finish_upload", type, path });
       toast({ title: `${NAMES[type].title} uploaded` });
+      setReplacing(undefined);
       await refresh();
       onChange();
     } catch (err) {
@@ -143,8 +146,8 @@ export default function DocumentsCard({ userId, onChange, team }: { userId: stri
     : [];
 
   return (
-    <Card className="mt-6 p-5 md:p-6 space-y-5">
-      <h2 className="font-heading text-xl">{words.title}</h2>
+    <Card className={`${heading ? "mt-6" : "mt-2"} p-5 md:p-6 space-y-5`}>
+      {heading && <h2 className="font-heading text-xl">{words.title}</h2>}
 
       {editing ? (
         <form className="space-y-5" onSubmit={save}>
@@ -224,30 +227,26 @@ export default function DocumentsCard({ userId, onChange, team }: { userId: stri
         </form>
       ) : saved && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm text-muted-foreground">Plan</dt>
-                <dd className="font-medium">{saved.plan === "corporate" ? "Corporate" : "Gig Rider"}</dd>
+          <dl className="space-y-3">
+            {[
+              ["Plan", saved.plan === "corporate" ? "Corporate" : "Gig Rider"],
+              ["Phone", saved.phone],
+              ["Emergency contact", <>{saved.emergency_name}<br />{saved.emergency_phone}</>],
+            ].map(([name, value], i) => (
+              <div key={i} className="flex items-start justify-between gap-4">
+                <dt className="text-muted-foreground">{name}</dt>
+                <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
               </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">{words.phone}</dt>
-                <dd className="font-medium">{saved.phone}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">Emergency contact</dt>
-                <dd className="font-medium">{saved.emergency_name}, {saved.emergency_phone}</dd>
-              </div>
-            </dl>
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>Change</Button>
-          </div>
+            ))}
+          </dl>
+          <Button variant="outline" className="w-full" onClick={() => setEditing(true)}>Change details</Button>
 
-          <ul className="space-y-4">
+          <ul className="divide-y border-t">
             {needed.map((type) => {
               const doc = docs.find((d) => d.type === type);
               return (
-                <li key={type} className="rounded-lg border p-4 space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
+                <li key={type} className="space-y-3 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-medium">{NAMES[type].title}</span>
                     {doc && <KycStatusPill status={PILL[doc.status]} />}
                   </div>
@@ -256,7 +255,13 @@ export default function DocumentsCard({ userId, onChange, team }: { userId: stri
                       <span className="font-semibold">Reason: </span>{doc.reason}
                     </p>
                   )}
-                  {doc?.status !== "approved" && (
+                  {doc?.status === "pending" && replacing !== type && (
+                    <p className="text-sm text-muted-foreground">
+                      We have your file. Nothing more to do.{" "}
+                      <button type="button" className="text-primary hover:underline" onClick={() => setReplacing(type)}>Sent the wrong one?</button>
+                    </p>
+                  )}
+                  {(!doc || doc.status === "rejected" || replacing === type) && (
                     <>
                       <Label htmlFor={`file-${type}`} className="text-sm font-normal text-muted-foreground">
                         {NAMES[type].hint} JPG, PNG, WebP or PDF, up to 10 MB.

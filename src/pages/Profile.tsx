@@ -17,6 +17,7 @@ import WorkEmailCard from "@/components/WorkEmailCard";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
+import { ChevronDown } from "lucide-react";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -26,6 +27,19 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
       <h2 className="font-heading text-xl">{title}</h2>
       {children}
     </Card>
+  );
+}
+
+/** A row that opens to show more. */
+function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group mt-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg border bg-card px-5 py-4 font-medium [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown aria-hidden className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -141,18 +155,16 @@ export default function Profile() {
         {user && <HandoverCard />}
 
         {user && step && ["email", "kyc-wait", "pay", "check", "done"].includes(step) && (
-          <details className="mt-6">
-            <summary className="cursor-pointer py-2 font-medium text-primary">See or change my details</summary>
-            <DocumentsCard userId={user.id} onChange={loadProgress} />
+          <Fold title="My plan and documents">
+            <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} />
             {step !== "email" && !emailExpired && progress?.plan === "corporate" && <WorkEmailCard onChange={loadProgress} />}
-          </details>
+          </Fold>
         )}
 
         {user && (
-          <details className="mt-3">
-            <summary className="cursor-pointer py-2 font-medium text-primary">Password and account</summary>
+          <Fold title="Password and account">
             <AccountSettings user={user} />
-          </details>
+          </Fold>
         )}
 
         <p className="mt-8 text-sm text-muted-foreground break-words">

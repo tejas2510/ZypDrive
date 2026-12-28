@@ -62,7 +62,7 @@ export default function AccountSettings({ user }: { user: User }) {
   }
 
   return (
-    <Card className="mt-3 divide-y p-5 md:p-6">
+    <Card className="mt-2 divide-y p-5 md:p-6">
       <form className="space-y-4 pb-6" onSubmit={changePassword}>
         <h2 className="font-heading text-xl">{hasPassword ? "Change password" : "Set a password"}</h2>
         <input type="text" autoComplete="username" value={user.email ?? ""} readOnly hidden />

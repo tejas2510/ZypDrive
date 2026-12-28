@@ -71,7 +71,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
             <Row label="Deposit" note="You get this back when you return the scooter undamaged." amount={rupees(p.deposit)} />
             {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
             <div className="flex items-baseline justify-between gap-4 border-t pt-3">
-              <dt className="text-lg font-semibold">Pay now</dt>
+              <dt className="text-lg font-semibold">Total to pay</dt>
               <dd className="text-2xl font-semibold tabular-nums">{rupees(due)}</dd>
             </div>
           </dl>
@@ -113,7 +113,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
         </p>
       )}
       {p.payment_blocked ? <p>Payment is on hold. Please contact us.</p> : details === null ? (
-        <p>Our team will contact you about payment.</p>
+        <p className="rounded-md bg-primary/10 p-3 font-medium">Nothing to do now. Our team will call you to take the payment.</p>
       ) : details && <HowToPay details={details} amount={due} onSent={onChange} />}
       <p className="text-sm text-muted-foreground">
         Full refund if we can't approve you, or if you return the scooter undamaged within 7 days.
