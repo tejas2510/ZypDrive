@@ -202,6 +202,48 @@ BEGIN
   DELETE FROM public.payment_settings;
   ASSERT public.gst_rate() = 5, 'on by default';
 
+  -- invoices: b has paid 10,875 in two parts, with a 500 code added afterwards
+  UPDATE public.payment_settings SET gst_on = true;
+  INSERT INTO public.payment_settings (only_row) VALUES (true) ON CONFLICT DO NOTHING;
+  UPDATE public.rider_payments SET coupon_code = NULL WHERE user_id = b;
+  DECLARE p1 uuid; p2 uuid; p3 uuid; p4 uuid; inv public.invoices;
+  BEGIN
+    DELETE FROM public.invoices; -- rolled back with everything else
+    SELECT id INTO p1 FROM public.payments WHERE user_id = b AND amount = 1 AND removed_at IS NULL;
+    ASSERT (SELECT result = 'no_details' AND invoice_id IS NULL FROM public.issue_invoice(p1)), 'nothing without business details';
+    UPDATE public.payment_settings SET business_name = 'T', business_address = 'Udupi';
+    ASSERT (SELECT result = 'no_details' FROM public.issue_invoice(p1)), 'GST needs a GST number';
+    UPDATE public.payment_settings SET gstin = '29ABCDE1234F1Z5';
+    ASSERT (SELECT result = 'ok' FROM public.issue_invoice(p1)), 'issued';
+    SELECT * INTO inv FROM public.invoices WHERE user_id = b;
+    ASSERT (inv.taxable, inv.half_gst, inv.deposit, inv.gst_rate) = (7500, 187.5, 3000, 5), 'one invoice for both parts, without the deposit';
+    ASSERT inv.number ~ '^ZYP/[0-9]{2}-[0-9]{2}/0001$', 'first number';
+    SELECT id INTO p2 FROM public.payments WHERE user_id = b AND amount = 10874 AND removed_at IS NULL;
+    ASSERT (SELECT invoice_id = inv.id FROM public.issue_invoice(p2)) AND (SELECT invoice_id = inv.id FROM public.issue_invoice(p1)), 'never twice';
+
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', current_date, 't') RETURNING id INTO p3;
+    UPDATE public.payment_settings SET gst_on = false;
+    PERFORM public.issue_invoice(p3);
+    ASSERT (SELECT (taxable, half_gst, deposit) = (7500, 187.5, 0) AND number LIKE '%/0002' FROM public.invoices WHERE payment_id = p3), 'rent keeps the GST of the day it was paid';
+    UPDATE public.payment_settings SET gst_on = true;
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 1000, 'rent', 'cash', current_date, 't') RETURNING id INTO p4;
+    PERFORM public.issue_invoice(p4);
+    ASSERT (SELECT taxable + 2 * half_gst = 1000 AND half_gst = 23.81 FROM public.invoices WHERE payment_id = p4), 'any other amount includes GST and adds up';
+    UPDATE public.payments SET removed_at = now() WHERE id = p4;
+    ASSERT (SELECT cancelled_at IS NOT NULL FROM public.invoices WHERE payment_id = p4), 'removing a payment cancels its invoice';
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 7875, 'rent', 'cash', current_date, 't') RETURNING id INTO p4;
+    PERFORM public.issue_invoice(p4);
+    ASSERT (SELECT number LIKE '%/0004' FROM public.invoices WHERE payment_id = p4), 'a cancelled number is not used again';
+    INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 10, true, 'rent', 'cash', current_date, 't') RETURNING id INTO p3;
+    ASSERT (SELECT result = 'none' FROM public.issue_invoice(p3)), 'refunds have no invoice';
+    PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+    ASSERT (SELECT count(*) = 3 AND max(total) = 7875 FROM public.my_invoices()), 'b sees their own, without the cancelled one';
+    PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+    ASSERT (SELECT count(*) = 0 FROM public.my_invoices()), 'a sees none of them';
+    PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+    DELETE FROM public.payment_settings;
+  END;
+
   -- deleting an account: a has nothing left but one payment line, b has payments
   ASSERT NOT public.can_delete_account(b), 'money was involved';
   ASSERT NOT public.can_delete_account(a), 'one payment is enough to keep the record';
@@ -273,6 +315,10 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.add_contact_message(text, text, text, text)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.can_delete_account(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.admin_same_person()', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.invoices', 'SELECT')
+    AND NOT has_table_privilege('service_role', 'public.invoices', 'UPDATE')
+    AND NOT has_function_privilege('authenticated', 'public.issue_invoice(uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.my_invoices()', 'EXECUTE')
     AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
     AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')
     AND NOT has_function_privilege('anon', 'public.my_payments()', 'EXECUTE')

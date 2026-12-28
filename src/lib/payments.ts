@@ -15,3 +15,14 @@ export const METHODS: Record<string, string> = { upi: "UPI", bank: "Bank transfe
 export const rupees = (n: number | null) =>
   `₹${(n ?? 0).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n ?? 0) ? 0 : 2 })}`;
 export const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" });
+
+/** Saves a PDF the server sent as base64. */
+export function savePdf({ name, pdf }: { name: string; pdf: string }) {
+  const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

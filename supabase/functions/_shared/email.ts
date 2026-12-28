@@ -236,7 +236,7 @@ export type PaymentLine = {
   paid_on: string;
 };
 
-export function receipt(p: PaymentLine): { subject: string; text: string; html: string } {
+export function receipt(p: PaymentLine, invoice = false): { subject: string; text: string; html: string } {
   const amount = `₹${p.amount.toLocaleString("en-IN")}`;
   const subject = p.is_refund ? `We refunded you ${amount}` : `We received your payment of ${amount}`;
   const lines: [string, string][] = [
@@ -246,14 +246,15 @@ export function receipt(p: PaymentLine): { subject: string; text: string; html: 
     ...(p.reference ? [["Reference", p.reference] as [string, string]] : []),
     ["Date", p.paid_on.split("-").reverse().join("-")],
   ];
+  const attached = invoice ? "Your invoice is attached. You can also download it from your profile." : "";
   const wrong = "If any of this looks wrong, reply to this email.";
   return {
     subject,
-    text: `${subject}.\n\n${lines.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${wrong}`,
+    text: `${subject}.\n\n${lines.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${attached ? `${attached}\n\n` : ""}${wrong}`,
     html: layout(
       subject,
       subject,
-      facts(lines) + paragraph(wrong) + button(`${SITE}/profile`, "Open my profile"),
+      facts(lines) + (attached ? paragraph(attached) : "") + paragraph(wrong) + button(`${SITE}/profile`, "Open my profile"),
       "You got this because you have an account on zypdrive.com. Questions? Just reply to this email.",
     ),
   };
@@ -329,7 +330,7 @@ export function contactEmail(name: string, email: string, phone: string, message
   );
 }
 
-export async function sendEmail(to: string, subject: string, text: string, html: string, replyTo = TEAM_EMAIL) {
+export async function sendEmail(to: string, subject: string, text: string, html: string, { replyTo = TEAM_EMAIL, file = null as { name: string; pdf: string } | null } = {}) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -346,6 +347,7 @@ export async function sendEmail(to: string, subject: string, text: string, html:
       html,
       attachments: [
         { filename: "zypdrive.png", content_type: "image/png", content_id: "zypdrive-logo", content: LOGO_PNG_BASE64 },
+        ...(file ? [{ filename: file.name, content_type: "application/pdf", content: file.pdf }] : []),
       ],
     }),
   });

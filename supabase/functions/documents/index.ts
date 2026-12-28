@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { claimEmail, sendEmail, SITE, TEAM_EMAIL } from "../_shared/email.ts";
+import { findInvoice } from "../_shared/invoice.ts";
 import { handoverPhotos } from "../_shared/handover.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
@@ -17,7 +18,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_upload, view_handover, claim_payment.
+// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_upload, view_invoice, view_handover, claim_payment.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -60,6 +61,11 @@ Deno.serve(async (req) => {
       const [{ data: link, error: linkError }, { data: info }] = await Promise.all([files.createSignedUrl(doc.path, 300), files.info(doc.path)]);
       if (linkError) throw linkError;
       return json({ url: link.signedUrl, is_pdf: info?.contentType === "application/pdf" });
+    }
+
+    if (body.action === "view_invoice") {
+      const file = await findInvoice(db, String(body.id ?? ""), user.id);
+      return file ? json(file) : json({ error: "We couldn't find that invoice." }, 400);
     }
 
     if (body.action === "claim_payment") {

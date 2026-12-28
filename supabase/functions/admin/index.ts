@@ -13,6 +13,7 @@ import {
 } from "../_shared/email.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
 import { maskAadhaar } from "../_shared/mask-aadhaar.ts";
+import { findInvoice, type InvoiceFile, issueInvoice } from "../_shared/invoice.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
 import { riderForm } from "../_shared/rider-form.ts";
 import { sendPasswordReset } from "../_shared/password-reset.ts";
@@ -115,19 +116,20 @@ Deno.serve(async (req) => {
 
     if (action === "overview") {
       const balance = diditBalance();
-      // shortcut: newest 1,000 riders and 200 messages and log lines, add paging when there are more
+      // shortcut: newest 1,000 riders and invoices, and 200 messages and log lines, add paging when there are more
       const results = await Promise.all([
         db.rpc("admin_riders"),
         db.from("company_domains").select("domain, status, created_at").order("created_at", { ascending: false }),
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
-        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on").maybeSingle(),
+        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on, business_name, business_address, gstin, sac").maybeSingle(),
         db.rpc("admin_same_person"),
+        db.from("invoices").select("id, number, issued_on, taxable, half_gst, buyer, cancelled_at").order("created_at", { ascending: false }).limit(1000),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines, coupons, payment_settings, same_person] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, didit_balance: await balance });
+      const [riders, companies, messages, logLines, coupons, payment_settings, same_person, invoices] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, invoices, didit_balance: await balance });
     }
 
     if (action === "set_company") {
@@ -185,6 +187,33 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "download_invoice") {
+      await log(action, undefined, String(value));
+      const file = await findInvoice(db, String(value));
+      return file ? json(file) : json({ error: "Invoice not found." }, 404);
+    }
+
+    if (action === "save_business") {
+      const text = (v: unknown) => String(v ?? "").trim();
+      const next = {
+        business_name: text(settings?.business_name) || null,
+        business_address: text(settings?.business_address) || null,
+        gstin: text(settings?.gstin).replace(/\s/g, "").toUpperCase() || null,
+        sac: text(settings?.sac) || "9973",
+      };
+      if (!next.business_name || !next.business_address) return json({ error: "Enter the business name and address." }, 400);
+      if (next.business_name.length > 100 || next.business_address.length > 300) return json({ error: "One of these is too long." }, 400);
+      // Invoices show CGST and SGST, which only fits a business and riders in the same state.
+      if (next.gstin && !/^29[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(next.gstin)) {
+        return json({ error: "Please check the GST number. It has 15 characters and starts with 29 for Karnataka." }, 400);
+      }
+      if (!/^99[0-9]{2,4}$/.test(next.sac)) return json({ error: "Please check the service code. It is 4 to 6 digits and starts with 99." }, 400);
+      await log(action, next.business_name, next.gstin ?? "no GST number");
+      const { error } = await db.from("payment_settings").upsert({ only_row: true, ...next }, { onConflict: "only_row" });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     if (action === "save_payment_settings") {
       const text = (v: unknown) => String(v ?? "").trim() || null;
       const next = {
@@ -228,6 +257,13 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true });
     }
+
+    // The payment is already saved, so a failed invoice must not fail the request. The team can make it again from the payment line.
+    const tryInvoice = (id: string) =>
+      issueInvoice(db, id).catch((e): { result: string; file: InvoiceFile | null } => {
+        console.error("invoice failed", e);
+        return { result: "failed", file: null };
+      });
 
     // Everything below acts on one rider.
     const { data: target } = await db.auth.admin.getUserById(String(user_id));
@@ -361,7 +397,7 @@ Deno.serve(async (req) => {
         if (result === "used") return json({ error: "That payment ID is already recorded, here or for another rider." }, 400);
         const { data: paid, error: paidError } = await db
           .from("payments")
-          .select("amount, is_refund, purpose, method, reference, paid_on")
+          .select("id, amount, is_refund, purpose, method, reference, paid_on")
           .eq("user_id", rider.id)
           .is("removed_at", null)
           .order("created_at", { ascending: false })
@@ -369,9 +405,13 @@ Deno.serve(async (req) => {
           .single();
         if (paidError) throw paidError;
         // Already saved, so a failed email must not fail the request.
-        const mail = receipt(paid);
-        await sendEmail(rider.email!, mail.subject, mail.text, mail.html).catch((e) => console.error("receipt email failed", e));
-        return json({ ok: true });
+        const invoice = await tryInvoice(paid.id);
+        const mail = receipt(paid, !!invoice.file);
+        const emailed = await sendEmail(rider.email!, mail.subject, mail.text, mail.html, { file: invoice.file }).then(() => true, (e) => {
+          console.error("receipt email failed", e);
+          return false;
+        });
+        return json({ ok: true, emailed, invoice: invoice.result });
       }
       case "reject_claim": {
         const why = String(reason ?? "").trim();
@@ -440,19 +480,36 @@ Deno.serve(async (req) => {
           rider.email,
           `${line.is_refund ? "refunded" : "received"} ₹${line.amount} by ${line.method}${reference ? `, ${reference}` : ""}, for ${line.purpose}${p.settles === true ? ", accepted as the full first payment" : ""}`,
         );
-        const { error } = await db
+        const { data: added, error } = await db
           .from("payments")
-          .insert({ ...line, user_id: rider.id, settles: p.settles === true && !line.is_refund, recorded_by: me.email });
+          .insert({ ...line, user_id: rider.id, settles: p.settles === true && !line.is_refund, recorded_by: me.email })
+          .select("id")
+          .single();
         if (error?.code === "23505") return json({ error: used }, 400);
         if (error) throw error;
-        if (p.email_rider !== true) return json({ ok: true, emailed: null });
+        const invoice = await tryInvoice(added.id);
+        if (p.email_rider !== true) return json({ ok: true, emailed: null, invoice: invoice.result });
         // Already saved, so a failed email must not fail the request.
-        const mail = receipt(line);
-        const emailed = await sendEmail(rider.email!, mail.subject, mail.text, mail.html).then(() => true, (e) => {
+        const mail = receipt(line, !!invoice.file);
+        const emailed = await sendEmail(rider.email!, mail.subject, mail.text, mail.html, { file: invoice.file }).then(() => true, (e) => {
           console.error("receipt email failed", e);
           return false;
         });
-        return json({ ok: true, emailed });
+        return json({ ok: true, emailed, invoice: invoice.result });
+      }
+      case "payment_invoice": {
+        const { data: own, error } = await db.from("payments").select("id").eq("id", String(value)).eq("user_id", rider.id).maybeSingle();
+        if (error) throw error;
+        if (!own) return json({ error: "Payment not found." }, 404);
+        await log(action, rider.email);
+        const { result, file } = await issueInvoice(db, own.id);
+        if (file) return json(file);
+        return json({
+          error: {
+            part: "The first payment is not complete yet. The invoice comes with the last part.",
+            no_details: "Add your business details under Payment details first.",
+          }[result] ?? "This payment has no invoice.",
+        }, 400);
       }
       case "remove_payment": {
         const { data, error } = await db

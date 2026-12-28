@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
           `Website message from ${name.replace(/\s+/g, " ")}`,
           `${name}\n${email || "No email"}\n${phone || "No phone"}\n\n${message}\n\n${SITE}/admin`,
           contactEmail(name, email, phone, message, today.length === ALERTS_A_DAY),
-          email || TEAM_EMAIL,
+          { replyTo: email || TEAM_EMAIL },
         );
       }
     } catch (e) {

@@ -9,3 +9,10 @@ export async function call<T>(body: { action: string } & Record<string, unknown>
   }
   return data as T;
 }
+
+/** Why a saved payment went out without its invoice, if it should have had one. */
+export const noInvoice = (result?: string) =>
+  ({
+    no_details: "No invoice was sent. Add your business details under Payment details, then press Invoice on the payment.",
+    failed: "The invoice could not be made. Press Invoice on the payment to try again.",
+  })[result ?? ""];

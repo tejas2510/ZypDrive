@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { call } from "@/components/admin/api";
+import { call, noInvoice } from "@/components/admin/api";
 import { METHODS, rupees } from "@/lib/payments";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,9 @@ export default function ClaimBox({ userId, claim, onDone }: { userId: string; cl
   async function act(body: { action: string } & Record<string, unknown>, done: string) {
     setBusy(true);
     try {
-      await call({ ...body, user_id: userId, value: claim.id });
-      toast({ title: done });
+      const { emailed, invoice } = await call<{ emailed?: boolean; invoice?: string }>({ ...body, user_id: userId, value: claim.id });
+      if (emailed === false) toast({ title: "Saved, but the email did not go out", variant: "destructive" });
+      else toast({ title: done, description: noInvoice(invoice) });
     } catch (e) {
       toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
     }

@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 
 type Field = "payee_name" | "upi_id" | "bank_name" | "account_name" | "account_number" | "ifsc";
-export type PaymentDetails = Record<Field, string | null> & { gst_on: boolean };
+type Business = "business_name" | "business_address" | "gstin" | "sac";
+export type PaymentDetails = Record<Field | Business, string | null> & { gst_on: boolean };
 
 const FIELDS: { key: Field; label: string; example: string }[] = [
   { key: "upi_id", label: "UPI ID", example: "yourname@bank" },
@@ -36,6 +38,20 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
     }
     setBusy(false);
   }
+
+  async function saveBusiness(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await call({ action: "save_business", settings: form });
+      toast({ title: "Invoice details saved" });
+      await onChange();
+    } catch (err) {
+      toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
+    }
+    setBusy(false);
+  }
+  const set = (key: Business) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((v) => ({ ...v, [key]: e.target.value }));
 
   // GST is on until the team turns it off, also before anything has been saved here.
   const gstOn = details?.gst_on ?? true;
@@ -90,6 +106,35 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
           </div>
           <p className="text-sm">Check every character. Then send yourself ₹1 to be sure it works.</p>
           <Button type="submit" variant="hero" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+        </form>
+      </Card>
+      <Card className="p-5">
+        <form className="space-y-4" onSubmit={saveBusiness}>
+          <div>
+            <h2 className="font-heading text-xl">Your details on invoices</h2>
+            <p className="text-sm text-muted-foreground">
+              Riders get a PDF invoice with their receipt once this is filled in. Copy it exactly from your GST certificate.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="biz-name">Business name</Label>
+            <Input id="biz-name" required maxLength={100} autoComplete="off" value={form.business_name ?? ""} onChange={set("business_name")} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="biz-address">Business address</Label>
+            <Textarea id="biz-address" required maxLength={300} rows={3} value={form.business_address ?? ""} onChange={set("business_address")} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="biz-gstin">GST number (needed while GST is on)</Label>
+              <Input id="biz-gstin" maxLength={20} autoComplete="off" required={gstOn} value={form.gstin ?? ""} onChange={set("gstin")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="biz-sac">Service code (SAC)</Label>
+              <Input id="biz-sac" maxLength={6} inputMode="numeric" autoComplete="off" value={form.sac ?? "9973"} onChange={set("sac")} />
+            </div>
+          </div>
+          <Button type="submit" variant="hero" disabled={busy}>{busy ? "Saving…" : "Save invoice details"}</Button>
         </form>
       </Card>
     </div>

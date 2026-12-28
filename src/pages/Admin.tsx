@@ -5,6 +5,7 @@ import { useSession } from "@/hooks/useSession";
 import { toast } from "@/hooks/use-toast";
 import { call } from "@/components/admin/api";
 import Coupons, { type Coupon } from "@/components/admin/Coupons";
+import Invoices, { type InvoiceLine } from "@/components/admin/Invoices";
 import PaymentSettings, { type PaymentDetails } from "@/components/admin/PaymentSettings";
 import RiderPanel from "@/components/admin/RiderPanel";
 import { isSamePerson, PLAN_NAMES, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
@@ -33,6 +34,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 type Overview = {
   riders: Rider[];
   same_person: SamePerson[];
+  invoices: InvoiceLine[];
   coupons: Coupon[];
   payment_settings: PaymentDetails | null;
   companies: { domain: string; status: string; created_at: string }[];
@@ -182,6 +184,7 @@ export default function Admin() {
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
+  const pay = data.payment_settings;
   const used: Record<string, number> = {};
   for (const r of data.riders) if (r.coupon_code) used[r.coupon_code] = (used[r.coupon_code] ?? 0) + 1;
 
@@ -210,6 +213,7 @@ export default function Admin() {
           <TabsTrigger value="riders">Riders ({data.riders.length}{data.riders.some(waiting) && `, ${data.riders.filter(waiting).length} to check`})</TabsTrigger>
           <TabsTrigger value="companies">Companies{pending > 0 && ` (${pending} to check)`}</TabsTrigger>
           <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
+          <TabsTrigger value="invoices">Invoices ({data.invoices.length})</TabsTrigger>
           <TabsTrigger value="pay">Payment details</TabsTrigger>
           <TabsTrigger value="messages">Messages ({data.messages.length})</TabsTrigger>
           <TabsTrigger value="log">Admin log</TabsTrigger>
@@ -297,6 +301,10 @@ export default function Admin() {
 
         <TabsContent value="coupons">
           <Coupons coupons={data.coupons} used={used} onChange={load} />
+        </TabsContent>
+
+        <TabsContent value="invoices">
+          <Invoices invoices={data.invoices} ready={!!pay?.business_name && !!pay.business_address && (!pay.gst_on || !!pay.gstin)} />
         </TabsContent>
 
         <TabsContent value="pay">

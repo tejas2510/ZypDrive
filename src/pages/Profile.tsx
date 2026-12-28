@@ -10,6 +10,7 @@ import { KYC_FAILED } from "@/components/KycStatusPill";
 import AccountSettings from "@/components/AccountSettings";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
+import InvoicesCard from "@/components/InvoicesCard";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
@@ -152,6 +153,7 @@ export default function Profile() {
         {(step === "email" || emailExpired) && <WorkEmailCard onChange={loadProgress} />}
 
         {user && <PaymentsCard />}
+        {user && <InvoicesCard />}
         {user && <HandoverCard />}
 
         {user && step && ["email", "kyc-wait", "pay", "check", "done"].includes(step) && (

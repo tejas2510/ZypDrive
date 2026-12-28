@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { call } from "@/components/admin/api";
+import { call, noInvoice } from "@/components/admin/api";
 import ClaimBox, { type Claim } from "@/components/admin/ClaimBox";
-import { day, METHODS, PURPOSES, rupees, type Payment } from "@/lib/payments";
+import { day, METHODS, PURPOSES, rupees, savePdf, type Payment } from "@/lib/payments";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,7 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
     e.preventDefault();
     setBusy(true);
     try {
-      const { emailed } = await call<{ emailed: boolean | null }>({
+      const { emailed, invoice: made } = await call<{ emailed: boolean | null; invoice?: string }>({
         action: "add_payment",
         user_id: userId,
         payment: {
@@ -72,7 +72,7 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
       toast(
         emailed === false
           ? { title: "Saved, but the email did not go out", variant: "destructive" }
-          : { title: `${rupees(amount)} ${refund ? "refund" : "payment"} saved${emailed ? ", and the rider was emailed" : ""}` },
+          : { title: `${rupees(amount)} ${refund ? "refund" : "payment"} saved${emailed ? ", and the rider was emailed" : ""}`, description: noInvoice(made) },
       );
       setForm((f) => ({ ...EMPTY, purpose: "rent", method: f.method }));
       setPaidOn(today());
@@ -80,6 +80,17 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
       problem(err);
     }
     await Promise.all([refresh(), onChange()]);
+    setBusy(false);
+  }
+
+  async function invoice(line: Line) {
+    setBusy(true);
+    try {
+      savePdf(await call<{ name: string; pdf: string }>({ action: "payment_invoice", user_id: userId, value: line.id }));
+      await onChange();
+    } catch (e) {
+      problem(e);
+    }
     setBusy(false);
   }
 
@@ -129,9 +140,14 @@ export default function Payments({ userId, due, paid, firstPaid, onChange }: {
                 </div>
               </div>
               {l.removed_at ? <span className="text-xs text-muted-foreground">Removed</span> : (
-                <Button variant="outline" size="sm" disabled={busy} onBlur={() => setRemoving(undefined)} onClick={() => void remove(l)}>
-                  {removing === l.id ? "Remove this line?" : "Remove"}
-                </Button>
+                <div className="flex gap-2">
+                  {!l.is_refund && l.purpose !== "other" && (
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => void invoice(l)}>Invoice</Button>
+                  )}
+                  <Button variant="outline" size="sm" disabled={busy} onBlur={() => setRemoving(undefined)} onClick={() => void remove(l)}>
+                    {removing === l.id ? "Remove this line?" : "Remove"}
+                  </Button>
+                </div>
               )}
             </li>
           ))}
