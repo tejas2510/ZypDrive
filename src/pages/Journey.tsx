@@ -195,11 +195,11 @@ const Journey = () => {
           <div className="mt-12 text-center">
             <h2 className="font-heading text-2xl md:text-3xl">Ready to start your path?</h2>
             <p className="text-sm text-muted-foreground mt-2">
-              Tell us about your commute — we'll take it from there.
+              Sign up to start your Zypdrive subscription.
             </p>
             <div className="flex flex-wrap justify-center gap-3 mt-5">
               <Button asChild variant="hero" size="lg">
-                <Link to="/#contact">Start subscription</Link>
+                <Link to="/login">Start subscription</Link>
               </Button>
               <Button asChild variant="outline" size="lg">
                 <Link to="/#pricing">See pricing</Link>

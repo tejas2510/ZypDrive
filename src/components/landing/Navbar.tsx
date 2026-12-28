@@ -76,7 +76,7 @@ const Navbar = () => {
             {user ? "My account" : "Sign in"}
           </Link>
           <Button asChild variant="hero" size="lg">
-            <Link to="/#contact">Start subscription</Link>
+            <Link to="/login">Start subscription</Link>
           </Button>
         </div>
 
@@ -110,7 +110,7 @@ const Navbar = () => {
               </Link>
               <div className="px-3 py-3"><ThemeToggle /></div>
               <Button asChild variant="hero" size="lg" className="mt-4">
-                <Link to="/#contact" onClick={() => setOpen(false)}>
+                <Link to="/login" onClick={() => setOpen(false)}>
                   Start subscription
                 </Link>
               </Button>

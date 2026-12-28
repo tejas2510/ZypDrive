@@ -179,7 +179,7 @@ const About = () => {
           </p>
           <div className="mt-6 flex flex-wrap gap-3 justify-center">
             <Button asChild variant="hero" size="lg">
-              <Link to="/#contact">Start subscription</Link>
+              <Link to="/login">Start subscription</Link>
             </Button>
             <Button asChild variant="outline" size="lg">
               <Link to="/#pricing">See pricing</Link>

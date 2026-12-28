@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import GstNote from "@/components/GstNote";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ const PlanCard = () => (
       </ul>
     </div>
     <Button variant="hero" size="lg" className="mt-6 w-full" asChild>
-      <a href="#contact">Get started</a>
+      <Link to="/login">Get started</Link>
     </Button>
   </Card>
 );
