@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Turnstile = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string;
@@ -37,6 +37,8 @@ function loadTurnstile(): Promise<Turnstile> {
 export function useCaptcha() {
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string>();
+  // True while Cloudflare is showing its box and waiting for a click.
+  const [asking, setAsking] = useState(false);
   const waiting = useRef<{ resolve: (token: string) => void; reject: (e: Error) => void }>();
 
   useEffect(() => {
@@ -51,9 +53,10 @@ export function useCaptcha() {
     if (!SITE_KEY) return undefined;
     const turnstile = await loadTurnstile();
     return await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(PROBLEM)), 60_000);
+      const timer = setTimeout(() => reject(new Error(PROBLEM)), 120_000);
       const settle = <T,>(fn: (v: T) => void) => (v: T) => {
         clearTimeout(timer);
+        setAsking(false);
         fn(v);
       };
       waiting.current = { resolve: settle(resolve), reject: settle(reject) };
@@ -63,6 +66,7 @@ export function useCaptcha() {
           sitekey: SITE_KEY,
           execution: "execute",
           appearance: "interaction-only",
+          "before-interactive-callback": () => setAsking(true),
           callback: (token: string) => waiting.current?.resolve(token),
           "error-callback": () => {
             waiting.current?.reject(new Error(PROBLEM));
@@ -74,5 +78,11 @@ export function useCaptcha() {
     });
   }, []);
 
-  return { box: SITE_KEY ? <div ref={box} className="flex justify-center empty:hidden" /> : null, getToken };
+  const element = SITE_KEY ? (
+    <div className={asking ? "space-y-2 rounded-lg bg-muted p-3" : ""}>
+      {asking && <p role="status" className="text-center font-medium">Tick this box to continue</p>}
+      <div ref={box} className="flex justify-center" />
+    </div>
+  ) : null;
+  return { box: element, getToken };
 }
