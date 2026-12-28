@@ -33,7 +33,7 @@ type RiderDocument = {
 };
 
 const DOCUMENT_NAMES: Record<string, string> = {
-  company_id: "Company ID",
+  company_id: "Work proof",
   gig_profile: "Delivery app profile",
   address_proof: "Current address proof",
 };
@@ -57,7 +57,7 @@ function checklist(r: Rider): Item[] {
       title: "ID check",
       tab: "papers",
       ...(kyc === "Approved"
-        ? { state: "ok" as const, note: "Passed" }
+        ? { state: "ok" as const, note: r.verified_in_person ? "Verified in person" : "Passed" }
         : kyc === "In Review"
           ? { state: "you" as const, note: "Waiting for you to check" }
           : KYC_FAILED.includes(kyc)
@@ -68,10 +68,10 @@ function checklist(r: Rider): Item[] {
       title: "Documents",
       tab: "papers",
       ...({
-        approved: { state: "ok" as const, note: "Approved" },
+        approved: { state: "ok" as const, note: r.verified_in_person ? "Verified in person" : "Approved" },
         pending: { state: "you" as const, note: "Waiting for you to check" },
         rejected: { state: "bad" as const, note: "Rejected. Waiting for a new file" },
-      }[r.documents_status] ?? { state: "rider" as const, note: "Waiting for the rider" }),
+      }[r.documents_status] ?? { state: "rider" as const, note: r.verified_in_person ? "Phone and emergency contact still needed" : "Waiting for the rider" }),
     },
   ];
   items.push({
@@ -269,6 +269,33 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             ) : !complete && rider.decision !== "approved" && (
               <p className="text-muted-foreground">You can approve once everything above is green.</p>
             )}
+            {rider.verified_in_person ? (
+              <p className="text-muted-foreground">
+                You verified this rider in person.{" "}
+                {!rider.decision && (
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => void run({ action: "set_verified_in_person", user_id: rider.user_id, value: false }, "Undone. The online checks count again")}
+                  >
+                    Undo
+                  </button>
+                )}
+              </p>
+            ) : !rider.decision && items.slice(0, 2).some((i) => i.state !== "ok") && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  ask({
+                    text: `Did you check ${rider.login_email}'s ID, work proof, and driving licence if their scooter needs one, in person? They can then pay without the online ID check or uploads.`,
+                    body: { action: "set_verified_in_person", user_id: rider.user_id, value: true },
+                    done: "Verified in person",
+                  })
+                }
+              >
+                I verified them in person
+              </Button>
+            )}
             {rider.decision === "approved" && <Delivery key={rider.started_on} rider={rider} run={run} load={load} />}
             {refusing ? (
               <form
@@ -332,7 +359,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             {rider.kyc_reason && <p className="text-muted-foreground">{rider.kyc_reason}</p>}
             {report === null && <p className="text-muted-foreground">This rider has not started the ID check.</p>}
             {report && <KycReport result={report} />}
-            <details>
+            {rider.verified_in_person ? <p className="text-muted-foreground">You verified this rider in person.</p> : <details>
               <summary className="cursor-pointer text-muted-foreground">Change the result yourself</summary>
               <div className="pt-2">
                 <Select
@@ -353,7 +380,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                   </SelectContent>
                 </Select>
               </div>
-            </details>
+            </details>}
           </section>
 
           <section className="space-y-3 border-t pt-5">

@@ -38,6 +38,8 @@ export type Rider = {
   emergency_name: string | null;
   emergency_phone: string | null;
   documents_status: string;
+  /** Our team checked them face to face, so the ID check and documents count as passed. */
+  verified_in_person: boolean;
 };
 
 /** Another account Didit matched to this rider. face_percent is null when the faces were not matched. */

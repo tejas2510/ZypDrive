@@ -150,3 +150,8 @@ All colors MUST be HSL.
       var(--gradient-subtle);
   }
 }
+
+/* Hindi and Kannada letters hang lower than English ones, so tight lines would overlap. */
+html:is(:lang(hi), :lang(kn)) :is(h1, h2, h3, h4, label, .font-heading) {
+  line-height: 1.5;
+}

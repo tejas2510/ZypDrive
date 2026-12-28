@@ -30,13 +30,13 @@ const PlanCard = () => (
         </div>
         <div>
           <h3 className="font-heading text-lg md:text-xl leading-tight">Zypdrive subscription</h3>
-          <p className="text-xs text-muted-foreground">For corporate employees with a valid company ID</p>
+          <p className="text-xs text-muted-foreground">For corporate employees</p>
         </div>
       </div>
 
       <div className="mt-5 flex items-end gap-2">
-        <span className="text-3xl md:text-4xl font-heading">₹{PRICE.toLocaleString("en-IN")}</span>
-        <span className="text-muted-foreground mb-1 text-sm">/ month<GstNote /></span>
+        <span className="text-3xl md:text-4xl font-heading">₹{PRICE.toLocaleString("en-IN")}<GstNote /></span>
+        <span className="text-muted-foreground mb-1 text-sm">/ month</span>
       </div>
       <div className="text-sm text-muted-foreground mt-1.5">
         + ₹{FEE.toLocaleString("en-IN")} one-time onboarding fee, not refundable
@@ -48,7 +48,7 @@ const PlanCard = () => (
           "Free routine service for the first year",
           "Charge at home only as required",
           "Monthly rental in advance",
-          "7-day trial: return it and get your rent back",
+          "7-day trial: love it, or get your rent back",
         ].map((point) => (
           <li key={point} className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary inline-block" />
@@ -103,7 +103,7 @@ const Pricing = () => {
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-4 max-w-2xl mx-auto">
-          You need a valid company ID. The onboarding fee is paid once, with your first month's rent.
+          You need proof of your work, like a company ID or a payslip. The onboarding fee is paid once, with your first month's rent.
         </p>
 
         {/* Calculator */}
@@ -166,7 +166,7 @@ const Pricing = () => {
             <div className="mt-5 grid grid-cols-2 gap-4">
               <Card className="p-3 md:p-4 bg-primary/5 border-primary/20">
                 <div className="text-muted-foreground text-xs">Zypdrive (month)</div>
-                <div className="text-xl md:text-2xl font-heading text-primary">₹{PRICE.toLocaleString("en-IN")}<span className="text-sm font-normal"><GstNote /></span></div>
+                <div className="text-xl md:text-2xl font-heading text-primary">₹{PRICE.toLocaleString("en-IN")}<GstNote /></div>
               </Card>
               <Card className="p-3 md:p-4 bg-background">
                 <div className="text-muted-foreground text-xs">Petrol + maintenance + EMI (month)</div>

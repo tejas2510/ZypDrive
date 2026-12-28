@@ -29,7 +29,7 @@ const sections = [
           <li>Aadhaar card and driving licence, for the online ID check</li>
           <li>An emergency contact</li>
           <li>Current address proof, only if you live at a different address from your Aadhaar</li>
-          <li>Your company ID</li>
+          <li>Proof of your work, such as a company ID, an offer letter or a payslip</li>
           <li>Your own helmet (BYOH — bring your own helmet)</li>
           <li>
             Follow our Facebook, Instagram, X and LinkedIn pages for regular updates
@@ -49,17 +49,17 @@ const sections = [
           <span className="font-medium text-foreground">not refundable</span>, except when we cannot approve you.
         </li>
         <li>
-          The monthly rental is <span className="font-medium text-foreground">₹6,000</span>, for corporate employees with a
-          valid company ID. Rentals are payable in advance and may be revised in line with operational costs. If the agreement
+          The monthly rental is <span className="font-medium text-foreground">₹6,000</span>, for corporate employees with
+          proof of their work. Rentals are payable in advance and may be revised in line with operational costs. If the agreement
           is cancelled, the advance rental for the unused portion is non-refundable, except during the 7-day trial.
         </li>
-        <li>
-          GST at 5% (2.5% CGST and 2.5% SGST) is added to the rental where it applies. The onboarding fee already includes its
+        <li id="gst" className="scroll-mt-24">
+          * GST at 5% (2.5% CGST and 2.5% SGST) is added to the rental where it applies. The onboarding fee already includes its
           GST. You see the full amount before you pay.
         </li>
         <li>
-          You can pay once your online ID check has passed and your documents are uploaded. We check your
-          details after payment. If we cannot approve you, we refund{" "}
+          You can pay once your online ID check has passed and your documents are uploaded, or once we have
+          checked your papers in person. We check your details after payment. If we cannot approve you, we refund{" "}
           <span className="font-medium text-foreground">everything you paid</span>.
         </li>
         <li>

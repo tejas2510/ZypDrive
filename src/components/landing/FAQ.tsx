@@ -16,7 +16,7 @@ const FAQ = () => {
           <AccordionItem value="item-plans">
             <AccordionTrigger>What does it cost?</AccordionTrigger>
             <AccordionContent>
-              ₹6,000 a month<GstNote />, with unlimited km, plus a one-time onboarding fee of ₹2,000. It is for corporate employees with a valid company ID. Routine service is free for the first year, and 50% off actual bills from the 2nd year.
+              ₹6,000 a month<GstNote />, with unlimited km, plus a one-time onboarding fee of ₹2,000. It is for corporate employees. Routine service is free for the first year, and 50% off actual bills from the 2nd year.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-2">
@@ -105,7 +105,7 @@ const FAQ = () => {
                 <li>Aadhaar card and driving licence, for the online ID check</li>
                 <li>An emergency contact</li>
                 <li>Current address proof, only if you live at a different address from your Aadhaar</li>
-                <li>Your company ID</li>
+                <li>Proof of your work: company ID, offer letter or payslip</li>
               </ul>
 
               It's also BYOH — bring your own helmet — and do follow our Facebook, Instagram, X and LinkedIn pages for regular updates.

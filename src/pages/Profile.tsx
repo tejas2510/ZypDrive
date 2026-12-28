@@ -154,7 +154,7 @@ export default function Profile() {
 
         {user && step && ["kyc-wait", "pay", "check", "done"].includes(step) && (
           <Fold title="My details and documents">
-            <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} />
+            <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} settled={progress?.documents_status === "approved"} />
           </Fold>
         )}
 

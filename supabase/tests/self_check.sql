@@ -30,6 +30,22 @@ BEGIN
   UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = a;
   ASSERT (SELECT can_pay FROM public.riders WHERE user_id = a), 'team approved the rider';
 
+  -- checked in person: no ID check or files needed, but still a phone number
+  UPDATE public.rider_payments SET decision = NULL WHERE user_id = a;
+  UPDATE public.kyc_verifications SET status = 'Declined', reason = 'x' WHERE user_id = a;
+  UPDATE public.rider_documents SET status = 'rejected' WHERE user_id = a;
+  ASSERT NOT (SELECT can_pay OR verified_in_person FROM public.riders WHERE user_id = a), 'failed both checks';
+  UPDATE public.rider_payments SET verified_in_person = true WHERE user_id = a;
+  ASSERT (SELECT can_pay AND verified_in_person AND kyc_status = 'Approved' AND kyc_reason IS NULL AND documents_status = 'approved'
+          FROM public.riders WHERE user_id = a), 'verified in person';
+  UPDATE public.rider_details SET phone = NULL WHERE user_id = a;
+  ASSERT NOT (SELECT can_pay FROM public.riders WHERE user_id = a), 'in person, but no phone number';
+  UPDATE public.rider_details SET phone = '0000000' WHERE user_id = a;
+  UPDATE public.rider_payments SET verified_in_person = false, decision = 'approved' WHERE user_id = a;
+  ASSERT (SELECT kyc_status = 'Declined' AND documents_status = 'rejected' FROM public.riders WHERE user_id = a), 'undone';
+  UPDATE public.kyc_verifications SET status = 'Approved', reason = NULL WHERE user_id = a;
+  UPDATE public.rider_documents SET status = 'approved' WHERE user_id = a;
+
   -- coupons: one per rider, limited uses, and only while they are on
   ASSERT (SELECT (monthly_price, first_month, later_months, fee) = (6000, 6000, 6000, 2000) FROM public.riders WHERE user_id = a), 'the price';
   INSERT INTO public.coupons (code, rupees_off, every_month, last_day) VALUES

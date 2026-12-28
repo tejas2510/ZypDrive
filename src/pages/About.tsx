@@ -175,7 +175,7 @@ const About = () => {
             Ready to <span className="text-gradient">ride with us?</span>
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Try it for 7 days. Return it and get your rent back.
+            Try it for 7 days. Love it, or get your rent back.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 justify-center">
             <Button asChild variant="hero" size="lg">

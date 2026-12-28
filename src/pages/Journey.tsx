@@ -41,7 +41,7 @@ const stages: Stage[] = [
     title: "One simple plan",
     desc: "One price for everyone. We explain it before you pay.",
     points: [
-      "₹6,000 a month, for corporate employees with a valid company ID",
+      "₹6,000 a month, for corporate employees",
       "Unlimited km",
       "GST at 5% is added to the rent where it applies",
       "One-time onboarding fee of ₹2,000. It is not refundable",
@@ -56,7 +56,7 @@ const stages: Stage[] = [
       "Aadhaar card and driving licence (two-wheeler), for the online ID check",
       "An emergency contact",
       "Current address proof, only if you live at a different address from your Aadhaar",
-      "Your company ID",
+      "Proof of your work: company ID, offer letter or payslip",
       "Follow Zypdrive on Instagram, Facebook, X and LinkedIn",
     ],
   },

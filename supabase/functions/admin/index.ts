@@ -376,6 +376,13 @@ Deno.serve(async (req) => {
         await saveRider({ blocked: value });
         return json({ ok: true });
       }
+      // The team met the rider and saw their papers. This replaces the online ID check and the uploads.
+      case "set_verified_in_person": {
+        if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
+        await log(action, rider.email, value);
+        await saveRider({ verified_in_person: value });
+        return json({ ok: true });
+      }
       case "view_payments": {
         await log(action, rider.email);
         const { data, error } = await db

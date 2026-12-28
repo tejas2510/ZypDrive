@@ -4,10 +4,13 @@ import { getWeeklyHeroPersona } from "@/lib/heroRotation";
 import { CheckCircle, BatteryCharging, Home, Wrench } from "lucide-react";
 import { useRef } from "react";
 import GstNote from "@/components/GstNote";
+import { t } from "@/i18n";
 
 const Hero = () => {
   const ref = useRef<HTMLDivElement>(null);
   const persona = getWeeklyHeroPersona();
+  // The words around the price change places in each language.
+  const [before, after] = t("₹6,000 per month").split("₹6,000");
 
 
   const handlePointer = (e: React.PointerEvent) => {
@@ -35,7 +38,7 @@ const Hero = () => {
               {/* Trial highlight */}
               <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-gradient-primary text-white mb-4">
                 <span className="text-lg">🎉</span>
-                <span className="font-semibold text-sm md:text-base">7-DAY TRIAL. RETURN IT AND GET YOUR RENT BACK!</span>
+                <span className="font-semibold text-sm md:text-base">7-DAY TRIAL. LOVE IT, OR GET YOUR RENT BACK!</span>
                 <span className="text-lg">🎉</span>
               </div>
               
@@ -44,8 +47,7 @@ const Hero = () => {
               </p>
               <h1 className="mt-4 font-heading text-4xl md:text-5xl leading-tight">
                 Electric scooters for working women at
-                <span className="block text-gradient">₹6,000 per month</span>
-                <span className="block text-base font-normal text-muted-foreground"><GstNote /></span>
+                <span className="block text-gradient">{before}₹6,000<GstNote />{after}</span>
               </h1>
               <p className="mt-4 text-muted-foreground max-w-prose">
                 Commute with confidence and predictable costs. No downpayment — just your monthly rent and a one-time ₹2,000 onboarding fee, which is not refundable. Unlimited km, charge at home, and free routine service for your first year.

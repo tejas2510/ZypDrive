@@ -30,7 +30,7 @@ const WORDS = {
 };
 
 const NAMES: Record<string, { title: string; hint: string }> = {
-  company_id: { title: "Company ID", hint: "A clear photo of your company ID card." },
+  company_id: { title: "Work proof", hint: "Your company ID if you have one. If not, an offer letter, a payslip or any other proof of your work." },
   address_proof: { title: "Current address proof", hint: "A rent agreement or a recent utility bill." },
 };
 const PILL: Record<string, string> = { approved: "Approved", pending: "In Review", rejected: "Declined" };
@@ -64,7 +64,14 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Riders use this as it is. In /admin, `team` sends everything through the admin server function instead. */
-export default function DocumentsCard({ userId, onChange, team, heading = true }: { userId: string; onChange: () => void; team?: Call; heading?: boolean }) {
+export default function DocumentsCard({ userId, onChange, team, heading = true, settled = false }: {
+  userId: string;
+  onChange: () => void;
+  team?: Call;
+  heading?: boolean;
+  /** Nothing more is needed, so do not ask for files they never sent. */
+  settled?: boolean;
+}) {
   const words = team ? WORDS.team : WORDS.rider;
   const [saved, setSaved] = useState<Details | null>();
   const [form, setForm] = useState<Partial<Details>>({});
@@ -147,7 +154,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
   if (saved === undefined) return null;
 
   const needed = saved
-    ? ["company_id", ...(saved.address_differs ? ["address_proof"] : [])]
+    ? ["company_id", ...(saved.address_differs ? ["address_proof"] : [])].filter((type) => !settled || docs.some((d) => d.type === type))
     : [];
 
   return (

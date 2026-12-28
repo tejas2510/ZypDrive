@@ -170,7 +170,7 @@ export function documentsEmail(loginEmail: string): string {
 }
 
 export const DOCUMENT_NAMES: Record<string, string> = {
-  company_id: "company ID",
+  company_id: "work proof",
   gig_profile: "delivery app profile",
   address_proof: "current address proof",
 };

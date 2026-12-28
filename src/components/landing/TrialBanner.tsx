@@ -11,7 +11,7 @@ const TrialBanner = () => {
       <div className="container mx-auto flex items-center justify-center relative">
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="animate-pulse">🎉</span>
-          <span>7-day trial. Return the scooter and get your rent back.</span>
+          <span>Try it for 7 days. Love it, or get your rent back.</span>
           <span className="animate-pulse">🎉</span>
         </div>
         <button
