@@ -17,7 +17,7 @@ const ThemeToggle = ({ className = "" }: { className?: string }) => {
       {/* Sun icon (left) */}
       <Sun
         className={`absolute left-1.5 h-4 w-4 transition-opacity ${
-          isDark ? "opacity-40 text-muted-foreground" : "opacity-100 text-accent"
+          isDark ? "opacity-40 text-muted-foreground" : "opacity-100 text-orange-500"
         }`}
       />
       {/* Moon icon (right) */}

@@ -68,7 +68,7 @@ const brands = ["DailyWork", "UrbanMart", "CarePlus Clinics", "OfficeHub", "Fres
 const StarRow = ({ rating }: { rating: number }) => (
   <div className="flex gap-1" aria-label={`${rating} out of 5 stars`}>
     {Array.from({ length: 5 }).map((_, i) => (
-      <Star key={i} className={i < rating ? "text-accent" : "text-muted-foreground"} fill="currentColor" size={16} />
+      <Star key={i} className={i < rating ? "text-orange-500" : "text-muted-foreground"} fill="currentColor" size={16} />
     ))}
   </div>
 );
