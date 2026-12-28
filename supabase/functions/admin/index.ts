@@ -123,10 +123,11 @@ Deno.serve(async (req) => {
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
         db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on").maybeSingle(),
+        db.rpc("admin_same_person"),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, companies, messages, logLines, coupons, payment_settings] = results.map((r) => r.data);
-      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, didit_balance: await balance });
+      const [riders, companies, messages, logLines, coupons, payment_settings, same_person] = results.map((r) => r.data);
+      return json({ riders, companies, messages, log: logLines, coupons, payment_settings, same_person, didit_balance: await balance });
     }
 
     if (action === "set_company") {

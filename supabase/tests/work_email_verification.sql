@@ -214,6 +214,15 @@ BEGIN
   ASSERT NOT public.can_delete_account(a), 'never an admin';
   DELETE FROM public.admins WHERE user_id = a;
 
+  -- the same person on two accounts: b's ID check names a, and both must show it
+  INSERT INTO public.kyc_verifications (user_id, session_id, status, decision) VALUES (b, 'same-person', 'Approved', jsonb_build_object(
+    'id_verifications', jsonb_build_array(jsonb_build_object('matches', jsonb_build_array(jsonb_build_object('vendor_data', a), jsonb_build_object('vendor_data', b), jsonb_build_object('vendor_data', 'gone')))),
+    'liveness_checks', jsonb_build_array(jsonb_build_object('matches', jsonb_build_array(jsonb_build_object('vendor_data', a, 'similarity_percentage', 79.6)))),
+    'ip_analyses', jsonb_build_array(jsonb_build_object('matches', jsonb_build_array(jsonb_build_object('vendor_data', a, 'match_type', 'ip_address'))))))
+    ON CONFLICT (user_id) DO UPDATE SET decision = EXCLUDED.decision;
+  ASSERT (SELECT count(*) = 1 AND bool_and(m.other_id = a AND m.same_id AND m.face_percent = 80 AND NOT m.same_device) FROM public.admin_same_person() m WHERE m.user_id = b), 'b shows a, never itself or a deleted account';
+  ASSERT (SELECT count(*) = 1 AND bool_and(m.other_id = b AND m.same_id) FROM public.admin_same_person() m WHERE m.user_id = a), 'a shows b';
+
   -- contact form: 3 an hour from one sender
   FOR i IN 1..3 LOOP
     ASSERT public.add_contact_message('T', 'flood@test.invalid', NULL, 'hi'), 'message ' || i;
@@ -263,6 +272,7 @@ BEGIN
     AND NOT has_table_privilege('anon', 'public.contact_messages', 'INSERT')
     AND NOT has_function_privilege('anon', 'public.add_contact_message(text, text, text, text)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.can_delete_account(uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.admin_same_person()', 'EXECUTE')
     AND NOT has_table_privilege('service_role', 'public.payments', 'DELETE')
     AND NOT has_column_privilege('service_role', 'public.payments', 'amount', 'UPDATE')
     AND NOT has_function_privilege('anon', 'public.my_payments()', 'EXECUTE')

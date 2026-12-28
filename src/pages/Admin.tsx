@@ -78,8 +78,18 @@ type RiderDocument = {
   url: string | null;
   is_pdf: boolean;
 };
+/** Another account Didit matched to this rider. face_percent is null when the faces were not matched. */
+type SamePerson = {
+  user_id: string;
+  other_id: string;
+  other_email: string;
+  same_id: boolean;
+  face_percent: number | null;
+  same_device: boolean;
+};
 type Overview = {
   riders: Rider[];
+  same_person: SamePerson[];
   coupons: Coupon[];
   payment_settings: PaymentDetails | null;
   companies: { domain: string; status: string; created_at: string }[];
@@ -193,6 +203,9 @@ function TwoStep({ onDone }: { onDone: () => void }) {
     </Card>
   );
 }
+
+// A shared phone alone can be a family or a friend.
+const isSamePerson = (m: SamePerson) => m.same_id || m.face_percent !== null;
 
 export default function Admin() {
   const { user, loading } = useSession();
@@ -316,6 +329,7 @@ export default function Admin() {
   const companies = [...data.companies].sort((a, b) => COMPANY_ORDER.indexOf(a.status) - COMPANY_ORDER.indexOf(b.status));
   const pending = companies.filter((c) => c.status === "pending").length;
   const rider = data.riders.find((r) => r.user_id === openId);
+  const matches = data.same_person.filter((m) => m.user_id === openId);
   const unfinished = rider
     ? [
         rider.kyc_status !== "Approved" && "the ID check",
@@ -387,6 +401,9 @@ export default function Admin() {
                     {r.login_email}
                     {r.login_blocked && <span className="ml-2 text-xs text-destructive">Login blocked</span>}
                     {r.plan && <div className="text-xs text-muted-foreground">{PLAN_NAMES[r.plan]}</div>}
+                    {data.same_person.filter((m) => m.user_id === r.user_id && isSamePerson(m)).map((m) => (
+                      <div key={m.other_id} className="text-xs text-destructive">Same person as {m.other_email}</div>
+                    ))}
                   </TableCell>
                   <TableCell><RiderStatusPill rider={r} /></TableCell>
                   <TableCell><KycStatusPill status={r.kyc_status ?? "Not Started"} /></TableCell>
@@ -490,6 +507,29 @@ export default function Admin() {
             </DialogHeader>
 
             <div className="space-y-5 text-sm">
+              {matches.length > 0 && (
+                <div className={`space-y-1 rounded-md p-3 ${matches.some(isSamePerson) ? "bg-destructive/10" : "bg-muted"}`}>
+                  <div className="font-semibold">
+                    {matches.some(isSamePerson) ? "Other accounts linked to this person" : "Another account used the same phone or computer"}
+                  </div>
+                  <ul className="space-y-1">
+                    {matches.map((m) => {
+                      const other = data.riders.find((r) => r.user_id === m.other_id);
+                      return (
+                        <li key={m.other_id} className="break-words">
+                          {other ? (
+                            <button type="button" className="font-medium text-primary hover:underline" onClick={() => openRider(other)}>{m.other_email}</button>
+                          ) : (
+                            <span className="font-medium">{m.other_email}</span>
+                          )}
+                          : {[m.same_id && "same ID document", m.face_percent !== null && `same face (${m.face_percent}% alike)`, m.same_device && "same phone or computer"].filter(Boolean).join(", ")}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="kyc-status">ID check</Label>
                 <div className="flex flex-wrap items-center gap-2">
