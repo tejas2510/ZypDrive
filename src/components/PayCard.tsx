@@ -67,7 +67,10 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           <dl className="space-y-2">
             <Row label="First month's rent" amount={rupees(p.monthly_price)} />
             {discount > 0 && <Row label={`Promo code ${p.coupon_code}`} amount={`− ${rupees(discount)}`} />}
-            {(p.first_gst ?? 0) > 0 && <Row label={`GST (${p.gst_rate}%) on rent`} amount={rupees(p.first_gst)} />}
+            {/* Half goes to the state and half to the centre, because riders and scooters are all in Karnataka. */}
+            {(p.first_gst ?? 0) > 0 && ["CGST", "SGST"].map((tax) => (
+              <Row key={tax} label={`${tax} (${p.gst_rate / 2}%) on rent`} amount={rupees((p.first_gst ?? 0) / 2)} />
+            ))}
             <Row label="Deposit" note="You get this back when you return the scooter undamaged." amount={rupees(p.deposit)} />
             {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
             <div className="flex items-baseline justify-between gap-4 border-t pt-3">
@@ -77,7 +80,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           </dl>
           <p className="rounded-md bg-muted p-3 text-sm">
             From the second month: <span className="font-semibold">{rupees((p.later_months ?? 0) + (p.later_gst ?? 0))}</span> a month
-            {(p.later_gst ?? 0) > 0 && ` (${rupees(p.later_months)} + ${rupees(p.later_gst)} GST)`}.
+            {(p.later_gst ?? 0) > 0 && ` (${rupees(p.later_months)} rent + ${rupees((p.later_gst ?? 0) / 2)} CGST + ${rupees((p.later_gst ?? 0) / 2)} SGST)`}.
           </p>
         </div>
       )}

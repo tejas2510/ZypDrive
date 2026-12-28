@@ -497,7 +497,11 @@ Deno.serve(async (req) => {
           if (r.plan) items.push(["Plan", r.plan === "gig" ? "Gig Rider" : "Corporate"]);
           items.push(["Payment received", `₹${r.paid_total.toLocaleString("en-IN")}`]);
           items.push(["Subscription starts", started_on!.split("-").reverse().join("-")]);
-          if (r.later_months !== null) items.push(["From the second month", `₹${(r.later_months + r.later_gst).toLocaleString("en-IN")} a month`]);
+          if (r.later_months !== null) {
+            const half = (r.later_gst / 2).toLocaleString("en-IN", { minimumFractionDigits: r.later_gst % 2 ? 2 : 0 });
+            const tax = r.later_gst ? `, including ₹${half} CGST and ₹${half} SGST` : "";
+            items.push(["From the second month", `₹${(r.later_months + r.later_gst).toLocaleString("en-IN")} a month${tax}`]);
+          }
         }
         const lines = items.map(([k, v]) => `${k}: ${v}`).join("\n");
         const emailed = await sendEmail(
