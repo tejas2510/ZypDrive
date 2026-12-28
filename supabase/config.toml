@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.documents]
 verify_jwt = false
+
+[functions.auth-email]
+verify_jwt = false

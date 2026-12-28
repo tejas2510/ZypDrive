@@ -125,7 +125,7 @@ export default function Profile() {
         )}
         {step === "rejected" && progress && (
           <Notice title="We couldn't approve your application">
-            {progress.decision_reason && <p>{progress.decision_reason}</p>}
+            {progress.decision_reason && <p className="whitespace-pre-wrap break-words">{progress.decision_reason}</p>}
             <p className="text-muted-foreground">
               If you have paid, we will refund you in full. Questions? Email{" "}
               <a className="text-primary hover:underline" href="mailto:contact@zypdrive.com">contact@zypdrive.com</a>.

@@ -16,3 +16,6 @@ Files in this folder are copied to the server by hand, so a push to GitHub canno
 Logs: `/opt/zypdrive/logs`. Secrets are only in `/opt/zypdrive/supabase/.env` and `secrets.env`, never in git.
 
 Database console: `sudo docker exec -it supabase-db psql -U postgres`
+
+Sign-up codes: the login server calls the `auth-email` function, signed with `SEND_EMAIL_HOOK_SECRET` from `.env`.
+Without that secret in `.env`, nobody can create an account.

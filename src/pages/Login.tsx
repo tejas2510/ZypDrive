@@ -29,12 +29,11 @@ type Mode = "signin" | "signup" | "otp" | "forgot";
 function friendly(message: string): string {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials")) return "That email and password don't match. Try again, or reset your password.";
-  if (m.includes("email not confirmed")) return "Please confirm your email first — we've sent you a code.";
   if (m.includes("already registered") || m.includes("already been registered")) return "You already have an account with this email. Please sign in instead.";
-  if (m.includes("token has expired") || m.includes("expired")) return "That code has expired. Tap 'Send a new code' and try again.";
+  if (m.includes("token has expired") || m.includes("expired")) return "That code is wrong or too old. Check the newest email, or tap 'Send a new code'.";
   if (m.includes("invalid token") || m.includes("otp")) return "That code doesn't look right. Please check the email and retype it.";
   if (m.includes("password should be")) return "Please use a password of at least 8 characters.";
-  if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Please wait a minute and try again.";
+  if (m.includes("rate limit") || m.includes("too many") || m.includes("for security purposes")) return "Too many attempts. Please wait a minute and try again.";
   return message;
 }
 
@@ -89,13 +88,9 @@ export default function Login() {
   async function resend() {
     if (cooldown > 0) return;
     try {
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email,
-        options: { emailRedirectTo: `${window.location.origin}${next}` },
-      });
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
       if (error) throw error;
-      setCooldown(45);
+      setCooldown(60);
       setNotice("A new code is on its way. It can take a minute to arrive.");
     } catch (err) {
       fail(err);
@@ -115,17 +110,14 @@ export default function Login() {
       }
 
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { emailRedirectTo: `${window.location.origin}${next}` },
-        });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) throw error;
+        // An address that already has an account comes back without identities, and no code is sent.
+        if (data.user?.identities?.length === 0) throw new Error("already registered");
         if (!data.session) {
+          setCode("");
           setMode("otp");
-          setCooldown(45);
-          setNotice(`We emailed a 6-digit code to ${email.trim()}. Enter it below, or just tap the link in that email.`);
-          return;
+          setCooldown(60);
         }
       } else if (mode === "otp") {
         const { error } = await supabase.auth.verifyOtp({
@@ -136,6 +128,13 @@ export default function Login() {
         if (error) throw error;
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error?.code === "email_not_confirmed") {
+          // They left before entering the code. Send a new one and pick up from there.
+          setCode("");
+          setMode("otp");
+          await resend();
+          return;
+        }
         if (error) throw error;
       }
     } catch (err) {
@@ -160,7 +159,7 @@ export default function Login() {
       : mode === "signup"
         ? "Sign up to start your Zypdrive subscription."
         : mode === "otp"
-          ? `Enter the 6-digit code we emailed to ${email}, or tap the link in that email.`
+          ? `Enter the 6-digit code we emailed to ${email.trim()}. Check your spam folder too.`
           : "Enter your email and we'll send you a link to set a new password.";
 
   return (

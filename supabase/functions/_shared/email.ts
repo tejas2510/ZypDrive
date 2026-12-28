@@ -73,6 +73,9 @@ export function resetEmail(url: string): string {
   );
 }
 
+/** A reason typed by the team, with its line breaks kept. */
+const reasonHtml = (reason: string) => escapeHtml(reason).replace(/\n/g, "<br>");
+
 /** The ID check results a rider is emailed about. Any other status sends nothing. */
 export const KYC_EMAILS: Record<string, { subject: string; intro: string; action: string; path: string }> = {
   Approved: {
@@ -107,16 +110,30 @@ export function kycEmail(status: string, reason: string | null): string {
   );
 }
 
+const codeBox = (code: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
+<tr><td align="center" bgcolor="#e8f5f1" style="padding:20px 8px;border-radius:10px;font-family:Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:${GREEN};">${escapeHtml(code)}</td></tr>
+</table>`;
+
 export function codeEmail(code: string): string {
   return layout(
     "Enter this code on your Zypdrive profile. It works for 10 minutes.",
     "Confirm your work email",
     paragraph("Enter this code on your Zypdrive profile to confirm your work email for the Corporate plan.") +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
-<tr><td align="center" bgcolor="#e8f5f1" style="padding:20px 8px;border-radius:10px;font-family:Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:${GREEN};">${escapeHtml(code)}</td></tr>
-</table>` +
+      codeBox(code) +
       paragraph("The code works for <strong>10 minutes</strong>. Never share it: our team will not ask you for it."),
     "You got this because someone entered this address on zypdrive.com. If that wasn't you, ignore this email.",
+  );
+}
+
+export function signupCodeEmail(code: string): string {
+  return layout(
+    "Enter this code to finish creating your account.",
+    "Confirm your email",
+    paragraph("Welcome to Zypdrive! Enter this code on the website to finish creating your account.") +
+      codeBox(code) +
+      paragraph("The code works for <strong>1 hour</strong>. Never share it: our team will not ask you for it."),
+    "You got this because someone created an account with this address on zypdrive.com. If that wasn't you, ignore this email.",
   );
 }
 
@@ -178,7 +195,7 @@ export function decisionEmail(value: string, reason: string | null, items: [stri
     intro,
     subject,
     paragraph(intro) +
-      (reason ? paragraph(`<strong>Reason:</strong> ${escapeHtml(reason)}`) : "") +
+      (reason ? paragraph(`<strong>Reason:</strong> ${reasonHtml(reason)}`) : "") +
       (items.length ? facts(items) : "") +
       button(`${SITE}/profile`, "Open my account"),
     "You got this because you applied for a scooter on zypdrive.com. Questions? Just reply to this email.",

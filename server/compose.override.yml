@@ -21,6 +21,12 @@ services:
     environment:
       GOTRUE_PASSWORD_MIN_LENGTH: 8
       GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      # New accounts must enter an emailed code. The auth-email function sends it. SEND_EMAIL_HOOK_SECRET is in .env.
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_OTP_EXP: 3600
+      GOTRUE_HOOK_SEND_EMAIL_ENABLED: "true"
+      GOTRUE_HOOK_SEND_EMAIL_URI: https://api.zypdrive.com/functions/v1/auth-email
+      GOTRUE_HOOK_SEND_EMAIL_SECRETS: ${SEND_EMAIL_HOOK_SECRET}
 
   storage:
     depends_on: !override
@@ -33,6 +39,7 @@ services:
     environment:
       # Links to uploaded documents are built from this, so it must be the address browsers use.
       SUPABASE_URL: https://api.zypdrive.com
+      SEND_EMAIL_HOOK_SECRET: ${SEND_EMAIL_HOOK_SECRET}
     # RESEND_API_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET. Never in git.
     env_file:
       - path: ./secrets.env

@@ -1,0 +1,35 @@
+import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
+import { sendEmail, signupCodeEmail } from "../_shared/email.ts";
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const refuse = (status: number, message: string) => json({ error: { http_code: status, message } }, status);
+
+// The login server calls this when it has an email to send. Only sign-up codes go out from here: password resets have
+// their own function, and nothing else on the site needs one.
+Deno.serve(async (req) => {
+  const raw = await req.text();
+  let event: { user: { email: string }; email_data: { token: string; email_action_type: string } };
+  try {
+    // The signature proves the call came from our login server.
+    const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET")!.replace("v1,whsec_", "");
+    event = new Webhook(secret).verify(raw, Object.fromEntries(req.headers)) as typeof event;
+  } catch {
+    return refuse(401, "bad signature");
+  }
+
+  const { token, email_action_type } = event.email_data;
+  if (email_action_type !== "signup") return refuse(400, "This email is not available.");
+  try {
+    await sendEmail(
+      event.user.email,
+      `${token} is your Zypdrive code`,
+      `Your Zypdrive sign-up code is ${token}. It works for 1 hour.\n\nIf you did not create an account, ignore this email.`,
+      signupCodeEmail(token),
+    );
+    return json({});
+  } catch (e) {
+    console.error("sign-up code email failed", e);
+    return refuse(500, "We could not send your code. Please try again in a minute.");
+  }
+});

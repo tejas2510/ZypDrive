@@ -34,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 
 type Rider = {
   user_id: string;
@@ -605,7 +606,7 @@ export default function Admin() {
                   <div className="font-medium">
                     Our check: {{ approved: "approved", rejected: "rejected" }[rider.decision ?? ""] ?? "not decided yet"}
                   </div>
-                  <p className="text-muted-foreground">
+                  <p className="whitespace-pre-wrap break-words text-muted-foreground">
                     {rider.first_month !== null && `${price(rider)}, plus ${rupees(rider.deposit)} deposit${rider.coupon_code ? `, code ${rider.coupon_code}` : ""}. `}
                     {rider.first_paid ? "First payment received. " : rider.can_pay ? "Ready to pay. " : "Cannot pay yet. "}
                     {rider.decision === "rejected"
@@ -615,24 +616,27 @@ export default function Admin() {
                 </div>
                 {refusing ? (
                   <form
-                    className="flex flex-wrap gap-2"
+                    className="space-y-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void decide(rider, "rejected", why);
                     }}
                   >
-                    <Input
-                      aria-label="Reason for rejecting this rider"
-                      placeholder="Reason, sent to the rider"
-                      className="min-w-52 flex-1"
+                    <Label htmlFor="reject-comments">Comments for the rider</Label>
+                    <Textarea
+                      id="reject-comments"
+                      placeholder="Why you are rejecting them. They get this by email and see it on their account."
+                      rows={4}
                       autoFocus
                       required
-                      maxLength={300}
+                      maxLength={2000}
                       value={why}
                       onChange={(e) => setWhy(e.target.value)}
                     />
-                    <Button type="submit" variant="outline">Reject and email rider</Button>
-                    <Button type="button" variant="outline" onClick={() => setRefusing(false)}>Cancel</Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" variant="outline">Reject and email rider</Button>
+                      <Button type="button" variant="outline" onClick={() => setRefusing(false)}>Cancel</Button>
+                    </div>
                   </form>
                 ) : (
                   <div className="flex flex-wrap gap-2">

@@ -473,7 +473,7 @@ Deno.serve(async (req) => {
       }
       case "set_decision": {
         const why = String(reason ?? "").trim();
-        if (!DECISION_EMAILS[value] || (value === "rejected" && !why)) return json({ error: "bad_request" }, 400);
+        if (!DECISION_EMAILS[value] || (value === "rejected" && !why) || why.length > 2000) return json({ error: "bad_request" }, 400);
         await log(action, rider.email, `${value}${value === "rejected" ? ` (${why})` : ""}`);
         const note = value === "rejected" ? why : null;
         // Approving starts the subscription today. Approving again, after a change of plan, keeps the first date.
