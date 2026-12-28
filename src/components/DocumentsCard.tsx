@@ -23,7 +23,7 @@ const WORDS = {
     gig: "Gig Rider: I do delivery or gig work",
     phone: "Your phone number",
     address: "I live at a different address from the one on my Aadhaar",
-    footer: "Only our team can open these files. Please don't upload your Aadhaar here: it is checked in the identity check.",
+    footer: "Only you and our team can open these files. Please don't upload your Aadhaar here: it is checked in the identity check.",
   },
   team: {
     title: "Fill in for this rider",
@@ -81,6 +81,7 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
   const [busy, setBusy] = useState<string>();
   // A file already sent stays out of the way unless they ask to swap it.
   const [replacing, setReplacing] = useState<string>();
+  const [shown, setShown] = useState<{ type: string; url: string; is_pdf: boolean }>();
 
   const call = useCallback<Call>((body) => (team ? team({ ...body, user_id: userId }) : callAsRider(body)), [team, userId]);
 
@@ -130,8 +131,20 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
       await call({ action: "finish_upload", type, path });
       toast({ title: `${NAMES[type].title} uploaded` });
       setReplacing(undefined);
+      setShown(undefined);
       await refresh();
       onChange();
+    } catch (err) {
+      problem(err);
+    }
+    setBusy(undefined);
+  }
+
+  async function show(type: string) {
+    if (shown?.type === type) return setShown(undefined);
+    setBusy("see");
+    try {
+      setShown({ type, ...(await call<{ url: string; is_pdf: boolean }>({ action: "view_upload", type })) });
     } catch (err) {
       problem(err);
     }
@@ -250,6 +263,19 @@ export default function DocumentsCard({ userId, onChange, team, heading = true }
                     <span className="font-medium">{NAMES[type].title}</span>
                     {doc && <KycStatusPill status={PILL[doc.status]} />}
                   </div>
+                  {/* The team opens files with "Show documents" instead. */}
+                  {doc && !team && (
+                    <Button type="button" variant="outline" size="sm" disabled={!!busy} aria-expanded={shown?.type === type} onClick={() => void show(type)}>
+                      {shown?.type === type ? "Hide my file" : "See my file"}
+                    </Button>
+                  )}
+                  {shown?.type === type && (
+                    <a href={shown.url} target="_blank" rel="noopener noreferrer" className="block font-medium text-primary hover:underline">
+                      {shown.is_pdf ? "Open my PDF" : (
+                        <img src={shown.url} alt={`Your ${NAMES[type].title}`} className="max-h-96 w-full rounded-md border bg-muted object-contain" />
+                      )}
+                    </a>
+                  )}
                   {doc?.status === "rejected" && (
                     <p className="text-sm rounded-md bg-destructive/10 p-3">
                       <span className="font-semibold">Reason: </span>{doc.reason}

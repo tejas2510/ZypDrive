@@ -17,7 +17,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_handover, claim_payment.
+// A rider's own details and uploads. Actions: save_details, start_upload, finish_upload, view_upload, view_handover, claim_payment.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -44,6 +44,22 @@ Deno.serve(async (req) => {
       ]);
       if (error) throw error;
       return json({ photos: handover, files: papers, note: team?.handover_note ?? null });
+    }
+
+    if (body.action === "view_upload") {
+      // The path comes from their own row, never from the request, so nobody can open someone else's file.
+      const { data: doc, error } = await db
+        .from("rider_documents")
+        .select("path")
+        .eq("user_id", user.id)
+        .eq("type", String(body.type ?? ""))
+        .maybeSingle();
+      if (error) throw error;
+      if (!doc) return json({ error: "We couldn't find that file. Please upload it again." }, 400);
+      const files = db.storage.from("rider-documents");
+      const [{ data: link, error: linkError }, { data: info }] = await Promise.all([files.createSignedUrl(doc.path, 300), files.info(doc.path)]);
+      if (linkError) throw linkError;
+      return json({ url: link.signedUrl, is_pdf: info?.contentType === "application/pdf" });
     }
 
     if (body.action === "claim_payment") {
