@@ -30,6 +30,8 @@ export default function Kyc() {
   const [status, setStatus] = useState<string>("Not Started");
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
+  // True from opening Didit's popup until there is a result.
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate("/login?next=/kyc", { replace: true });
@@ -49,6 +51,24 @@ export default function Kyc() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Didit's popup does not tell us when someone finishes on their phone, so keep asking our own server.
+  const watching = waiting || status === "In Progress" || status === "Awaiting User";
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(() => void refresh(), 4000);
+    return () => clearInterval(timer);
+  }, [watching, refresh]);
+
+  useEffect(() => {
+    const passed = KYC_LOCKED.includes(status);
+    if (!waiting || !(passed || KYC_FAILED.includes(status))) return;
+    setWaiting(false);
+    DiditSdk.shared.close();
+    if (!passed) return;
+    toast({ title: status === "Approved" ? "You're verified" : "Thanks, we're checking your documents" });
+    navigate("/profile");
+  }, [waiting, status, navigate]);
 
   async function start() {
     setBusy(true);
@@ -71,6 +91,9 @@ export default function Kyc() {
         setTimeout(() => void refresh(), 2000);
       };
       DiditSdk.shared.startVerification({ url });
+      // The server has just started this check afresh, so an earlier result no longer counts.
+      setStatus("Not Started");
+      setWaiting(true);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Please try again in a moment.";
       toast({ title: "Verification could not start", description: message, variant: "destructive" });
