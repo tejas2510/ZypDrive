@@ -191,6 +191,29 @@ BEGIN
     ASSERT (SELECT (first_month, first_gst, fee, later_months) = (5400, 270, 1800, 6000) FROM public.riders WHERE user_id = b), 'a percentage of each';
     UPDATE public.rider_payments SET coupon_code = 'GST500' WHERE user_id = b;
     ASSERT (SELECT (first_month, fee, fee_off) = (5500, 2000, 0) FROM public.riders WHERE user_id = b), 'older codes still only take off the rent';
+    -- off the final bill: exactly that much less, and the invoice adds up to what was paid
+    INSERT INTO public.coupons (code, rupees_off, percent_off, every_month, applies_to) VALUES ('BILL500', 500, NULL, false, 'bill'), ('BILL99', NULL, 99, false, 'bill');
+    UPDATE public.rider_payments SET coupon_code = 'BILL500' WHERE user_id = b;
+    ASSERT (SELECT (first_month, first_gst, fee, fee_off, bill_off, later_months, first_due) = (6000, 300, 2000, 0, 500, 6000, 7800) FROM public.riders WHERE user_id = b), 'off the final bill';
+    UPDATE public.rider_payments SET coupon_code = 'BILL99' WHERE user_id = b;
+    ASSERT (SELECT (bill_off, first_due) = (8217, 83) FROM public.riders WHERE user_id = b), 'a percentage of the final bill';
+    DECLARE v_id uuid; v_case record;
+    BEGIN
+      DELETE FROM public.payment_settings;
+      INSERT INTO public.payment_settings (only_row, business_name, business_address, gstin) VALUES (true, 'T', 'Udupi', '29ABCDE1234F1Z5');
+      FOR v_case IN SELECT * FROM (VALUES ('BILL500', 7800, 371.43), ('BILL99', 83, 3.96)) q(code, pays, gst) LOOP
+        UPDATE public.rider_payments SET coupon_code = v_case.code WHERE user_id = b;
+        INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, v_case.pays, 'first', 'cash', current_date, 't') RETURNING id INTO v_id;
+        ASSERT (SELECT first_paid AND NOT can_pay FROM public.riders WHERE user_id = b), 'the lower bill is fully paid';
+        PERFORM public.issue_invoice(v_id);
+        ASSERT (SELECT taxable + 2 * half_gst = v_case.pays AND abs(2 * half_gst - v_case.gst) <= 0.02 FROM public.invoices WHERE payment_id = v_id), 'invoice for the lower bill';
+        DELETE FROM public.invoices WHERE payment_id = v_id;
+        DELETE FROM public.payments WHERE id = v_id;
+      END LOOP;
+      DELETE FROM public.payment_settings; INSERT INTO public.payment_settings (only_row) VALUES (true);
+    END;
+    BEGIN INSERT INTO public.coupons (code, percent_off, every_month, applies_to) VALUES ('FREEBILL', 100, false, 'bill'); ASSERT false, 'nothing to pay'; EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN INSERT INTO public.coupons (code, rupees_off, every_month, applies_to) VALUES ('EVERYBILL', 100, true, 'bill'); ASSERT false, 'first bill only'; EXCEPTION WHEN check_violation THEN NULL; END;
     BEGIN INSERT INTO public.coupons (code, percent_off, every_month, applies_to) VALUES ('FREE', 100, false, 'both'); ASSERT false, 'nothing to pay'; EXCEPTION WHEN check_violation THEN NULL; END;
     UPDATE public.payments SET removed_at = NULL WHERE id = ANY (v_kept);
   END;

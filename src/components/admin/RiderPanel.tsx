@@ -347,7 +347,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
               {rider.first_month !== null && (
                 <Fact name="Price">
                   {price(rider)}<br />
-                  <span className="font-normal text-muted-foreground">{rupees(rider.fee)} onboarding fee{!!rider.fee_off && ` after ${rupees(rider.fee_off)} off`}{rider.coupon_code && `, code ${rider.coupon_code}`}</span>
+                  <span className="font-normal text-muted-foreground">{rupees(rider.fee)} onboarding fee{!!rider.fee_off && ` after ${rupees(rider.fee_off)} off`}{!!rider.bill_off && `, ${rupees(rider.bill_off)} off the first bill`}{rider.coupon_code && `, code ${rider.coupon_code}`}</span>
                 </Fact>
               )}
             </dl>

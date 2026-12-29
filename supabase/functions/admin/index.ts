@@ -141,9 +141,9 @@ Deno.serve(async (req) => {
       if (code.length < 4 || code.length > 20) return json({ error: "A code needs 4 to 20 letters or numbers." }, 400);
       const percent = c.unit === "percent";
       const appliesTo = c.applies_to ?? "rent";
-      if (!["rent", "fee", "both"].includes(appliesTo)) return json({ error: "bad_request" }, 400);
+      if (!["rent", "fee", "both", "bill"].includes(appliesTo)) return json({ error: "bad_request" }, 400);
       // The onboarding fee is ₹2,000. 100% off everything would leave no first payment to confirm.
-      const most = percent ? (appliesTo === "both" ? 99 : 100) : appliesTo === "rent" ? 5999 : 2000;
+      const most = percent ? (["both", "bill"].includes(appliesTo) ? 99 : 100) : ["rent", "bill"].includes(appliesTo) ? 5999 : 2000;
       if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > most) {
         return json({ error: `The discount must be between ${percent ? `1% and ${most}%` : `₹1 and ₹${most.toLocaleString("en-IN")}`}.` }, 400);
       }
@@ -159,12 +159,12 @@ Deno.serve(async (req) => {
       }
       if (onlyEmail && !onlyEmail.includes("@")) return json({ error: "Please check the rider's email." }, 400);
       const discount = percent ? `${c.amount}%` : `₹${c.amount}`;
-      await log(action, code, `${discount} off ${{ rent: "the rent", fee: "the onboarding fee", both: "the rent and the onboarding fee" }[appliesTo as string]}${appliesTo === "fee" ? "" : c.every_month ? ", every month" : ", first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
+      await log(action, code, `${discount} off ${{ rent: "the rent", fee: "the onboarding fee", both: "the rent and the onboarding fee", bill: "the first bill" }[appliesTo as string]}${["fee", "bill"].includes(appliesTo) ? "" : c.every_month ? ", every month" : ", first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
       const { error } = await db.from("coupons").insert({
         code,
         rupees_off: percent ? null : c.amount,
         percent_off: percent ? c.amount : null,
-        every_month: appliesTo !== "fee" && c.every_month,
+        every_month: !["fee", "bill"].includes(appliesTo) && c.every_month,
         applies_to: appliesTo,
         max_riders: c.max_riders,
         only_email: onlyEmail,

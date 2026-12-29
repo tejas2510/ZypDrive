@@ -14,7 +14,7 @@ export type Coupon = {
   rupees_off: number | null;
   percent_off: number | null;
   every_month: boolean;
-  applies_to: "rent" | "fee" | "both";
+  applies_to: "rent" | "fee" | "both" | "bill";
   max_riders: number;
   only_email: string | null;
   last_day: string | null;
@@ -22,7 +22,7 @@ export type Coupon = {
 };
 
 const EMPTY = { code: "", amount: "", unit: "rupees", applies_to: "rent", months: "first", max_riders: "1", only_email: "", last_day: "" };
-const TARGETS: Record<Coupon["applies_to"], string> = { rent: "Rent", fee: "Onboarding fee", both: "Rent and onboarding fee" };
+const TARGETS: Record<Coupon["applies_to"], string> = { rent: "Rent", fee: "Onboarding fee", both: "Rent and onboarding fee", bill: "Final bill" };
 // Codes end at midnight in India, whatever the admin's own time zone is.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -33,10 +33,10 @@ export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]
   const set = (field: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
   // The same limits as the server: the onboarding fee is ₹2,000, and nobody can pay nothing at all.
-  const most = form.unit === "percent" ? (form.applies_to === "both" ? 99 : 100) : form.applies_to === "rent" ? 5999 : 2000;
+  const most = form.unit === "percent" ? (["both", "bill"].includes(form.applies_to) ? 99 : 100) : ["rent", "bill"].includes(form.applies_to) ? 5999 : 2000;
   const off = `${form.unit === "percent" ? `${form.amount || 0}%` : `₹${Number(form.amount || 0).toLocaleString("en-IN")}`} off`;
   const months = form.months === "every" ? "every month's rent" : "the first month's rent";
-  const summary = { rent: `${off} ${months}`, fee: `${off} the onboarding fee`, both: `${off} ${months}, and ${off} the onboarding fee` }[form.applies_to];
+  const summary = { rent: `${off} ${months}`, fee: `${off} the onboarding fee`, both: `${off} ${months}, and ${off} the onboarding fee`, bill: `${off} the first bill, with GST and the onboarding fee in it` }[form.applies_to];
 
   async function run(work: () => Promise<string>) {
     setBusy(true);
@@ -95,7 +95,7 @@ export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]
             </div>
             <div className="space-y-2">
               <Label htmlFor="c-months">Which rent?</Label>
-              <Select value={form.months} onValueChange={set("months")} disabled={form.applies_to === "fee"}>
+              <Select value={form.months} onValueChange={set("months")} disabled={["fee", "bill"].includes(form.applies_to)}>
                 <SelectTrigger id="c-months"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="first">First month only</SelectItem><SelectItem value="every">Every month</SelectItem></SelectContent>
               </Select>
@@ -118,7 +118,7 @@ export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]
             </div>
           </div>
           <p className="rounded-md bg-muted p-3 text-sm">
-            This code gives <span className="font-medium">{summary}</span>. GST is worked out after the discount.
+            This code gives <span className="font-medium">{summary}</span>. {form.applies_to === "bill" ? "The rider pays exactly that much less." : "GST is worked out after the discount."}
           </p>
           <Button type="submit" variant="hero" disabled={busy}>Create code</Button>
         </form>
@@ -144,7 +144,7 @@ export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]
                   </Button>
                 </TableCell>
                 <TableCell>
-                  {c.percent_off !== null ? `${c.percent_off}%` : `₹${c.rupees_off?.toLocaleString("en-IN")}`} off {c.applies_to === "both" ? "both: " : ""}{c.applies_to !== "fee" && (c.every_month ? "every month" : "the first month")}{c.applies_to === "both" && " and "}{c.applies_to !== "rent" && "the onboarding fee"}
+                  {c.percent_off !== null ? `${c.percent_off}%` : `₹${c.rupees_off?.toLocaleString("en-IN")}`} off {c.applies_to === "bill" ? "the first bill" : <>{c.applies_to === "both" ? "both: " : ""}{c.applies_to !== "fee" && (c.every_month ? "every month" : "the first month")}{c.applies_to === "both" && " and "}{c.applies_to !== "rent" && "the onboarding fee"}</>}
                 </TableCell>
                 <TableCell className="break-all">{c.only_email ?? "Anyone"}</TableCell>
                 <TableCell>{used[c.code] ?? 0} of {c.max_riders}</TableCell>

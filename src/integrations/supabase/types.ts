@@ -460,6 +460,7 @@ export type Database = {
           ended_on: string | null
           fee: number | null
           fee_off: number | null
+          bill_off: number
           first_due: number | null
           first_gst: number | null
           first_month: number | null

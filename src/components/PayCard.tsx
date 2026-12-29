@@ -74,6 +74,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
             ))}
             <Row label="Onboarding fee" note={p.gst_rate ? "One time, GST included. Not refundable." : "One time. Not refundable."} amount={rupees((p.fee ?? 0) + (p.fee_off ?? 0))} />
             {!!p.fee_off && <Row label={t("Promo code {code} on the fee", { code: p.coupon_code! })} amount={`− ${rupees(p.fee_off)}`} />}
+            {!!p.bill_off && <Row label={t("Promo code {code} on the final bill", { code: p.coupon_code! })} note={p.gst_rate ? "GST included" : undefined} amount={`− ${rupees(p.bill_off)}`} />}
             {p.paid_total > 0 && <Row label="Already paid" amount={`− ${rupees(p.paid_total)}`} />}
             <div className="flex items-baseline justify-between gap-4 border-t pt-3">
               <dt className="text-lg font-semibold">Total to pay</dt>

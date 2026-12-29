@@ -31,6 +31,8 @@ export type Rider = {
   later_months: number | null;
   fee: number | null;
   fee_off: number | null;
+  /** Off the whole first bill, GST included. */
+  bill_off: number;
   coupon_code: string | null;
   /** Empty until they fill in their details. */
   plan: string | null;
