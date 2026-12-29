@@ -24,7 +24,7 @@ const FIELDS: { key: Field; label: string; example: string }[] = [
 const CASHFREE = {
   off: "Off. Our server does not have your Cashfree keys yet, so riders pay by QR or bank transfer.",
   test: "Test keys. No real money moves, and only your team's accounts can see the button. Riders pay by QR or bank transfer.",
-  live: "On. Riders pay by UPI, card or net banking, and do not see your QR code or bank details. Payments are recorded by themselves, and the rider gets a receipt. To refund one, do it in the Cashfree dashboard, then record it on the rider.",
+  live: "On. Riders pay by UPI, card or net banking, and do not see your QR code or bank details. Payments are recorded by themselves, and the rider gets a receipt. To refund one, do it in the Cashfree dashboard. It is recorded here by itself, and Cashfree emails the rider.",
 };
 
 /** Online payment, and where riders send money while it is off. */

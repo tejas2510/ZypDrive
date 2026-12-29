@@ -35,6 +35,8 @@ export async function signedByCashfree(raw: string, timestamp: string, signature
   return await crypto.subtle.verify("HMAC", key, sent, text.encode(timestamp + raw));
 }
 
+const dayInIndia = (at?: string | null) => (at ? new Date(at) : new Date()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 type Attempt = { cf_payment_id: string | number; payment_status: string; payment_group?: string; payment_time?: string; payment_completion_time?: string };
 export type OrderResult = "paid" | "pending" | "unpaid";
 
@@ -48,7 +50,7 @@ export function readAttempts(attempts: Attempt[]): { result: OrderResult; paid?:
     paid: {
       method: paid.payment_group?.startsWith("upi") ? "upi" : "online",
       reference: String(paid.cf_payment_id),
-      paid_on: (at ? new Date(at) : new Date()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+      paid_on: dayInIndia(at),
     },
   };
 }
@@ -102,6 +104,46 @@ export async function settleOrder(db: SupabaseClient, orderId: string): Promise<
     console.error("after payment failed", e);
   }
   return result;
+}
+
+type Refund = { cf_refund_id: string | number; cf_payment_id: string | number; refund_amount: number; refund_status: string; refund_arn?: string | null; processed_at?: string | null };
+
+/**
+ * Records the refunds the team made for one of our orders in the Cashfree dashboard. We send no email about them: Cashfree
+ * already emails the rider when a refund starts and when it is done.
+ * Safe to call any number of times: the database takes each refund once.
+ */
+export async function settleRefunds(db: SupabaseClient, orderId: string) {
+  const { data: order, error } = await db.from("cashfree_orders").select("is_test").eq("order_id", orderId).single();
+  if (error) throw error;
+  if (order.is_test !== (cashfreeMode === "test")) return;
+  const refunds: Refund[] = (await cashfree(`/orders/${encodeURIComponent(orderId)}/refunds`)) ?? [];
+  for (const r of refunds) {
+    if (r.refund_status !== "SUCCESS") continue;
+    const { error: saveError } = await db.rpc("record_cashfree_refund", {
+      p_order_id: orderId,
+      p_payment_reference: String(r.cf_payment_id),
+      p_refund_id: String(r.cf_refund_id),
+      p_amount: Math.round(r.refund_amount),
+      p_reference: r.refund_arn || String(r.cf_refund_id),
+      p_refunded_on: dayInIndia(r.processed_at),
+    });
+    if (saveError) throw saveError;
+  }
+}
+
+/** Paid orders of the last 30 days, to find refunds we were not told about. */
+export async function refundableOrders(db: SupabaseClient): Promise<string[]> {
+  // shortcut: the newest 100 orders, one request each. With more riders than that, rely on Cashfree's refund webhook.
+  const { data, error } = await db
+    .from("cashfree_orders")
+    .select("order_id")
+    .eq("is_test", cashfreeMode === "test")
+    .gt("paid_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+    .order("paid_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return data.map((o) => o.order_id);
 }
 
 /**

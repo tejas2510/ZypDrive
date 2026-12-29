@@ -42,12 +42,12 @@ Deno.serve(async (req) => {
     if (body.action === "check") {
       const { data: own, error } = await db
         .from("cashfree_orders")
-        .select("order_id")
+        .select("order_id, amount, purpose")
         .eq("order_id", String(body.order_id ?? ""))
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) throw error;
-      return json({ result: own ? await settleOrder(db, own.order_id) : "unpaid" });
+      return json(own ? { result: await settleOrder(db, own.order_id), amount: own.amount, purpose: own.purpose } : { result: "unpaid" });
     }
 
     if (body.action === "start") {

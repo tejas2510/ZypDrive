@@ -11,11 +11,11 @@ import AccountSettings from "@/components/AccountSettings";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
 import InvoicesCard from "@/components/InvoicesCard";
+import PaidCelebration from "@/components/PaidCelebration";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
-import { toast } from "@/hooks/use-toast";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const orderId = params.get("order_id");
   const [payResult, setPayResult] = useState<string>();
+  const [paid, setPaid] = useState<{ amount: number; purpose: string }>();
 
   useEffect(() => {
     if (!loading && !user) navigate("/login?next=/profile", { replace: true });
@@ -81,10 +82,11 @@ export default function Profile() {
   useEffect(() => {
     if (!user || !orderId) return;
     supabase.functions
-      .invoke<{ result: string }>("cashfree", { body: { action: "check", order_id: orderId } })
+      .invoke<{ result: string; amount: number; purpose: string }>("cashfree", { body: { action: "check", order_id: orderId } })
       .then(({ data, error }) => {
         if (error) console.error("payment check failed", error);
-        if (data?.result === "paid") toast({ title: "Payment received. Thank you!" });
+        // The amount is missing for a minute after a release, until the server function is updated too.
+        if (data?.result === "paid" && data.amount) setPaid(data);
         // Without an answer they may have paid, so never tell them to pay again.
         setPayResult(data?.result ?? "pending");
         setParams({}, { replace: true });
@@ -98,6 +100,7 @@ export default function Profile() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
+      {paid && <PaidCelebration {...paid} nextDue={progress?.next_due} onClose={() => setPaid(undefined)} />}
       <main className="flex-1 container mx-auto px-4 py-10 md:py-14 max-w-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-3xl">My account</h1>

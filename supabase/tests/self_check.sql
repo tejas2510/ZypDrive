@@ -365,7 +365,25 @@ BEGIN
     ASSERT (SELECT purpose = 'rent' AND amount = 6300 FROM public.rider_due(c)), 'then rent';
     ASSERT public.record_cashfree_payment('zyp_2', 'online', 'CF1', v_today) IS NULL, 'a payment already typed in by hand is not counted again';
     ASSERT (SELECT paid_at IS NOT NULL FROM public.cashfree_orders WHERE order_id = 'zyp_2'), 'and its order is closed';
+
+    -- refunds made in the Cashfree dashboard
+    ASSERT public.record_cashfree_refund('zyp_1', 'CF_OTHER', 'R0', 8300, 'ARN0', v_today) IS NULL, 'a second payment that Cashfree sent back itself was never counted';
+    v_pay := public.record_cashfree_refund('zyp_1', 'CF1', 'R1', 300, 'ARN1', v_today);
+    ASSERT (SELECT is_refund AND amount = 300 AND purpose = 'first' AND method = 'upi' AND recorded_by = 'Cashfree' FROM public.payments WHERE id = v_pay), 'refund recorded';
+    ASSERT public.record_cashfree_refund('zyp_1', 'CF1', 'R1', 300, 'ARN1B', v_today) IS NULL
+      AND (SELECT paid_total = 8000 FROM public.riders WHERE user_id = c), 'told twice';
+    UPDATE public.payments SET removed_at = now() WHERE id = v_pay;
+    ASSERT public.record_cashfree_refund('zyp_1', 'CF1', 'R1', 300, 'ARN1', v_today) IS NULL, 'a line the team removed stays removed';
   END;
+
+  -- a password set after joining with Google
+  PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  UPDATE auth.users SET encrypted_password = NULL WHERE id = a;
+  ASSERT NOT public.has_password(), 'joined with Google';
+  UPDATE auth.users SET encrypted_password = 'x' WHERE id = a;
+  ASSERT public.has_password(), 'set one later';
+  PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+  ASSERT NOT public.has_password(), 'signed out';
 
   -- deleting an account: a has nothing left but one payment line, b has payments
   ASSERT NOT public.can_delete_account(b), 'money was involved';
@@ -412,6 +430,7 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.admin_riders()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_progress()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.has_password()', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.payments', 'SELECT')
@@ -440,6 +459,8 @@ BEGIN
     AND NOT has_table_privilege('service_role', 'public.cashfree_orders', 'UPDATE')
     AND NOT has_function_privilege('authenticated', 'public.rider_due(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.record_cashfree_payment(text, text, text, date)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.record_cashfree_refund(text, text, text, int, text, date)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.cashfree_refunds', 'SELECT')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE'), 'grants';
 END $$;
 ROLLBACK;

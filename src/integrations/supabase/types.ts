@@ -447,6 +447,7 @@ export type Database = {
           reference: string | null
         }[]
       }
+      has_password: { Args: never; Returns: boolean }
       my_progress: {
         Args: Record<PropertyKey, never>
         Returns: {

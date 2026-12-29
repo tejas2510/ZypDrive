@@ -194,6 +194,7 @@ export default function Payments({ userId, due, paid, firstPaid, rent, onChange 
               <Input id="p-date" type="date" required max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
             </div>
           </div>
+          {refund && <p className="rounded-md bg-muted p-3">Only for refunds made another way. A refund made in Cashfree is added here by itself.</p>}
           {short > 0 && (
             <div className="flex items-start gap-2 rounded-md bg-muted p-3">
               <Checkbox id="p-settles" checked={form.settles} onCheckedChange={(v) => set("settles", v === true)} />

@@ -23,6 +23,8 @@ Without that secret in `.env`, nobody can create an account.
 
 Online payment: `set-keys.sh` finds out by itself whether the Cashfree keys are test or live keys, and saves that as
 `CASHFREE_MODE`. With test keys only accounts in `admins` see the pay button, because test payments are pretend money.
+Refunds made in the Cashfree dashboard are recorded by `rent-reminders.sh`, a few times a day. To record them at once, add
+`https://api.zypdrive.com/functions/v1/cashfree-webhook` in the dashboard under Developers > Webhooks, with the Refund event.
 To switch online payment off, empty `CASHFREE_CLIENT_SECRET` in `secrets.env` and run `sudo docker compose up -d functions`.
 
 Google sign-in and the bot check: `set-login-keys.sh` stores the keys in `.env`. Then add `GOOGLE_ON=true` or

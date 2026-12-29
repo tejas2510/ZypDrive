@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,20 +20,32 @@ const PASSWORD_PROBLEM: Record<string, string> = {
 /** Change password and delete account. */
 export default function AccountSettings({ user }: { user: User }) {
   const navigate = useNavigate();
-  // Someone who only ever used Google has no password to type.
+  // Someone who only ever used Google has no password to type. This is a first guess, until the server answers.
   const [hasPassword, setHasPassword] = useState(user.identities?.some((i) => i.provider === "email") ?? true);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    supabase.rpc("has_password").then(({ data, error }) => {
+      if (error) console.error("password check failed", error);
+      else setHasPassword(data);
+    });
+  }, []);
+
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
+    if (next !== repeat) {
+      toast({ title: "Passwords don't match", description: "Please type the same password twice.", variant: "destructive" });
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: next, ...(hasPassword && { current_password: current }) });
     if (error) {
-      // They joined with Google and set a password later, which the account itself does not show.
+      // They have a password after all, for example set just now on another device.
       if (error.code === "current_password_required") setHasPassword(true);
       fail(PASSWORD_PROBLEM[error.code ?? ""] ?? "Please use at least 8 characters, or try again in a minute.");
     } else {
@@ -42,6 +54,7 @@ export default function AccountSettings({ user }: { user: User }) {
       toast({ title: "Password changed", description: "We signed you out on your other devices." });
       setCurrent("");
       setNext("");
+      setRepeat("");
       setHasPassword(true);
     }
     setBusy(false);
@@ -75,6 +88,10 @@ export default function AccountSettings({ user }: { user: User }) {
         <div className="space-y-2">
           <Label htmlFor="new-password">New password (at least 8 characters)</Label>
           <Input id="new-password" type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="repeat-password">Repeat new password</Label>
+          <Input id="repeat-password" type="password" autoComplete="new-password" required minLength={8} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         </div>
         <Button type="submit" variant="outline" disabled={busy}>{hasPassword ? "Change password" : "Set password"}</Button>
       </form>

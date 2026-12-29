@@ -264,7 +264,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             {rider.decision === "rejected" ? (
               <p className="whitespace-pre-wrap break-words text-muted-foreground">
                 Reason given: {rider.decision_reason}.{" "}
-                {rider.paid_total > 0 ? `Refund them ${rupees(rider.paid_total)}, then record it under Payments.` : "Nothing to refund."}
+                {rider.paid_total > 0 ? `Refund them ${rupees(rider.paid_total)}, then record it under Payments. A refund made in Cashfree records itself.` : "Nothing to refund."}
               </p>
             ) : !complete && rider.decision !== "approved" && (
               <p className="text-muted-foreground">You can approve once everything above is green.</p>
