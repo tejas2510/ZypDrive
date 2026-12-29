@@ -38,7 +38,7 @@ export default function Invoices({ invoices, ready }: { invoices: InvoiceLine[];
     <div className="space-y-4">
       {!ready && (
         <p className="rounded-md bg-warning/10 p-3 text-sm font-medium">
-          Invoices are not being sent yet. Add your business details under Payment details first.
+          Invoices are not being sent yet. Add your business details under Prices and payment first.
         </p>
       )}
       {invoices.length === 0 ? (

@@ -1,7 +1,9 @@
-import GstNote from "@/components/GstNote";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { usePrices } from "@/hooks/usePrices";
+import { t } from "@/i18n";
 
 const FAQ = () => {
+  const prices = usePrices();
   return (
     <section id="faq" className="py-14 md:py-20">
       <div className="container mx-auto px-4 max-w-3xl">
@@ -10,13 +12,14 @@ const FAQ = () => {
           <AccordionItem value="item-1">
             <AccordionTrigger>Is there any downpayment?</AccordionTrigger>
             <AccordionContent>
-              No downpayment. You pay the first month's rent of ₹6,000 in advance, plus a one-time onboarding fee of ₹2,000. The onboarding fee is not refundable.
+              {t("No downpayment. You pay the first month's rent of ₹{price} in advance, plus a one-time onboarding fee of ₹{fee}. The onboarding fee is not refundable.", prices)}
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-plans">
             <AccordionTrigger>What does it cost?</AccordionTrigger>
             <AccordionContent>
-              ₹6,000 a month<GstNote />, with unlimited km, plus a one-time onboarding fee of ₹2,000. It is for corporate employees. Routine service is free for the first year, and 50% off actual bills from the 2nd year.
+              {t("₹{price} a month, with unlimited km, plus a one-time onboarding fee of ₹{fee}. It is for corporate employees. Routine service is free for the first year, and 50% off actual bills from the 2nd year.", prices)}{" "}
+              {prices.gst > 0 && "GST is already in the price."}
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="item-2">

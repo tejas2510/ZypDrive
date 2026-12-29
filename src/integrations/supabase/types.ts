@@ -430,7 +430,7 @@ export type Database = {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: string
       }
-      gst_rate: { Args: Record<PropertyKey, never>; Returns: number }
+      prices: { Args: never; Returns: { fee: number; gst_rate: number; monthly_price: number }[] }
       my_invoices: {
         Args: Record<PropertyKey, never>
         Returns: { id: string; issued_on: string; number: string; total: number }[]

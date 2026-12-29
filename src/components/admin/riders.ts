@@ -29,8 +29,6 @@ export type Rider = {
   decision_reason: string | null;
   handover_note: string | null;
   first_month: number | null;
-  first_gst: number | null;
-  later_gst: number | null;
   first_due: number | null;
   later_months: number | null;
   fee: number | null;
@@ -70,9 +68,7 @@ export type Action = {
 };
 
 export const price = (r: Rider) => {
-  const first = (r.first_month ?? 0) + (r.first_gst ?? 0);
-  const later = (r.later_months ?? 0) + (r.later_gst ?? 0);
-  return (first === later ? `${rupees(first)} a month` : `${rupees(first)} first month, then ${rupees(later)}`) + (r.later_gst ? " with GST" : "");
+  return r.first_month === r.later_months ? `${rupees(r.later_months)} a month` : `${rupees(r.first_month)} first month, then ${rupees(r.later_months)}`;
 };
 
 export const when = (iso: string | null) =>

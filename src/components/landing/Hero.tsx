@@ -3,14 +3,13 @@ import { Button } from "@/components/ui/button";
 import { getWeeklyHeroPersona } from "@/lib/heroRotation";
 import { CheckCircle, BatteryCharging, Home, Wrench } from "lucide-react";
 import { useRef } from "react";
-import GstNote from "@/components/GstNote";
+import { usePrices } from "@/hooks/usePrices";
 import { t } from "@/i18n";
 
 const Hero = () => {
   const ref = useRef<HTMLDivElement>(null);
   const persona = getWeeklyHeroPersona();
-  // The words around the price change places in each language.
-  const [before, after] = t("₹6,000 per month").split("₹6,000");
+  const prices = usePrices();
 
 
   const handlePointer = (e: React.PointerEvent) => {
@@ -47,10 +46,10 @@ const Hero = () => {
               </p>
               <h1 className="mt-4 font-heading text-4xl md:text-5xl leading-tight">
                 Electric scooters for working women at
-                <span className="block text-gradient">{before}₹6,000<GstNote />{after}</span>
+                <span className="block text-gradient">{t("₹{price} per month", prices)}</span>
               </h1>
               <p className="mt-4 text-muted-foreground max-w-prose">
-                Commute with confidence and predictable costs. No downpayment — just your monthly rent and a one-time ₹2,000 onboarding fee, which is not refundable. Unlimited km, charge at home, and free routine service for your first year.
+                {t("Commute with confidence and predictable costs. No downpayment — just your monthly rent and a one-time ₹{fee} onboarding fee, which is not refundable. Unlimited km, charge at home, and free routine service for your first year.", prices)}
               </p>
               <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Button asChild variant="hero" size="lg">

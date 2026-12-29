@@ -10,8 +10,10 @@ import Testimonials from "@/components/landing/Testimonials";
 import FAQ from "@/components/landing/FAQ";
 import Contact from "@/components/landing/Contact";
 import Footer from "@/components/landing/Footer";
+import { usePrices } from "@/hooks/usePrices";
 
 const Index = () => {
+  const prices = usePrices();
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
@@ -24,9 +26,9 @@ const Index = () => {
     audience: { '@type': 'PeopleAudience', audienceType: 'Working-class women' },
     offers: {
       '@type': 'Offer',
-      price: '6000',
+      price: String(prices.monthly),
       priceCurrency: 'INR',
-      description: 'Monthly subscription at ₹6,000 with unlimited km, no downpayment, free routine service in year 1',
+      description: `Monthly subscription at ₹${prices.price} with unlimited km, no downpayment, free routine service in year 1`,
     },
   };
 
@@ -39,7 +41,7 @@ const Index = () => {
         name: 'Is there any downpayment?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'No. You pay ₹6,000 per month in advance, plus a one-time ₹2,000 onboarding fee that is not refundable.',
+          text: `No. You pay ₹${prices.price} per month in advance, plus a one-time ₹${prices.fee} onboarding fee that is not refundable.`,
         },
       },
       {

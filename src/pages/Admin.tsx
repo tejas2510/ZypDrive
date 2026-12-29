@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useLive } from "@/hooks/useLive";
+import { DEFAULT_PRICES } from "@/hooks/usePrices";
 import { useSession } from "@/hooks/useSession";
 import { toast } from "@/hooks/use-toast";
 import { call } from "@/components/admin/api";
@@ -236,7 +237,7 @@ export default function Admin() {
           <TabsTrigger value="rent">Rent{late > 0 && ` (${late} late)`}</TabsTrigger>
           <TabsTrigger value="coupons">Promo codes ({data.coupons.length})</TabsTrigger>
           <TabsTrigger value="invoices">Invoices ({data.invoices.length})</TabsTrigger>
-          <TabsTrigger value="pay">Payment details</TabsTrigger>
+          <TabsTrigger value="pay">Prices and payment</TabsTrigger>
           <TabsTrigger value="messages">Messages ({data.messages.length})</TabsTrigger>
           <TabsTrigger value="log">Admin log</TabsTrigger>
         </TabsList>
@@ -319,7 +320,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="coupons">
-          <Coupons coupons={data.coupons} used={used} emails={data.riders.map((r) => r.login_email)} onChange={load} />
+          <Coupons coupons={data.coupons} used={used} emails={data.riders.map((r) => r.login_email)} monthly={pay?.monthly_price ?? DEFAULT_PRICES.monthly} fee={pay?.onboarding_fee ?? DEFAULT_PRICES.fee} onChange={load} />
         </TabsContent>
 
         <TabsContent value="invoices">

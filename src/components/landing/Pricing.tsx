@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import GstNote from "@/components/GstNote";
+import { usePrices } from "@/hooks/usePrices";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +11,6 @@ import { Info, Building2, ShieldCheck, Wallet, RefreshCw, Infinity as InfinityIc
 
 const AVERAGE_SCOOTER_SPEED_KMPH = 20;
 
-const PRICE = 6000;
-const FEE = 2000;
-
 function formatMinutes(totalMins: number) {
   const hrs = Math.floor(totalMins / 60);
   const mins = Math.round(totalMins % 60);
@@ -22,49 +19,53 @@ function formatMinutes(totalMins: number) {
   return mins > 0 ? `${hours} ${t("{n} min", { n: mins })}` : hours;
 }
 
-const PlanCard = () => (
-  <Card className="p-5 md:p-7 flex flex-col justify-between card-hover">
-    <div>
-      <div className="flex items-center gap-2">
-        <div className="h-9 w-9 rounded-lg bg-primary/10 grid place-items-center">
-          <Building2 className="w-5 h-5 text-primary" />
+const PlanCard = () => {
+  const prices = usePrices();
+  return (
+    <Card className="p-5 md:p-7 flex flex-col justify-between card-hover">
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="h-9 w-9 rounded-lg bg-primary/10 grid place-items-center">
+            <Building2 className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h3 className="font-heading text-lg md:text-xl leading-tight">Zypdrive subscription</h3>
+            <p className="text-xs text-muted-foreground">For corporate employees</p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-heading text-lg md:text-xl leading-tight">Zypdrive subscription</h3>
-          <p className="text-xs text-muted-foreground">For corporate employees</p>
+
+        <div className="mt-5 flex items-end gap-2">
+          <span className="text-3xl md:text-4xl font-heading">₹{prices.price}</span>
+          <span className="text-muted-foreground mb-1 text-sm">{prices.gst ? "/ month, GST included" : "/ month"}</span>
         </div>
-      </div>
+        <div className="text-sm text-muted-foreground mt-1.5">
+          + ₹{prices.fee} one-time onboarding fee, not refundable
+        </div>
 
-      <div className="mt-5 flex items-end gap-2">
-        <span className="text-3xl md:text-4xl font-heading">₹{PRICE.toLocaleString("en-IN")}<GstNote /></span>
-        <span className="text-muted-foreground mb-1 text-sm">/ month</span>
+        <ul className="mt-5 space-y-2.5 text-sm">
+          {[
+            "Unlimited km — no extra-km charges",
+            "Free routine service for the first year",
+            "Charge at home only as required",
+            "Monthly rental in advance",
+            "7-day trial: love it, or get your rent back",
+          ].map((point) => (
+            <li key={point} className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary inline-block" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="text-sm text-muted-foreground mt-1.5">
-        + ₹{FEE.toLocaleString("en-IN")} one-time onboarding fee, not refundable
-      </div>
-
-      <ul className="mt-5 space-y-2.5 text-sm">
-        {[
-          "Unlimited km — no extra-km charges",
-          "Free routine service for the first year",
-          "Charge at home only as required",
-          "Monthly rental in advance",
-          "7-day trial: love it, or get your rent back",
-        ].map((point) => (
-          <li key={point} className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary inline-block" />
-            <span>{point}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-    <Button variant="hero" size="lg" className="mt-6 w-full" asChild>
-      <Link to="/login">Get started</Link>
-    </Button>
-  </Card>
-);
+      <Button variant="hero" size="lg" className="mt-6 w-full" asChild>
+        <Link to="/login">Get started</Link>
+      </Button>
+    </Card>
+  );
+};
 
 const Pricing = () => {
+  const prices = usePrices();
   const [days, setDays] = useState(30);
   const [kmsPerDay, setKmsPerDay] = useState(40);
   const [petrolMileage, setPetrolMileage] = useState(40); // km/l for petrol scooter/bike
@@ -167,7 +168,7 @@ const Pricing = () => {
             <div className="mt-5 grid grid-cols-2 gap-4">
               <Card className="p-3 md:p-4 bg-primary/5 border-primary/20">
                 <div className="text-muted-foreground text-xs">Zypdrive (month)</div>
-                <div className="text-xl md:text-2xl font-heading text-primary">₹{PRICE.toLocaleString("en-IN")}<GstNote /></div>
+                <div className="text-xl md:text-2xl font-heading text-primary">₹{prices.price}</div>
               </Card>
               <Card className="p-3 md:p-4 bg-background">
                 <div className="text-muted-foreground text-xs">Petrol + maintenance + EMI (month)</div>
@@ -206,7 +207,7 @@ const Pricing = () => {
               {
                 Icon: Wallet,
                 title: "One-time onboarding fee",
-                body: "₹2,000, paid once with your first month's rent. It is not refundable.",
+                body: "₹{fee}, paid once with your first month's rent. It is not refundable.",
               },
               {
                 Icon: RefreshCw,
@@ -224,7 +225,7 @@ const Pricing = () => {
                   <Icon className="w-5 h-5 text-primary" />
                 </span>
                 <div className="font-medium text-sm md:text-base mt-3">{title}</div>
-                <p className="text-xs md:text-sm text-muted-foreground mt-1 leading-relaxed">{body}</p>
+                <p className="text-xs md:text-sm text-muted-foreground mt-1 leading-relaxed">{t(body, prices)}</p>
               </Card>
             ))}
           </div>

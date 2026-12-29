@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
         db.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("admin_log").select("*").order("id", { ascending: false }).limit(200),
         db.from("coupons").select("*").order("created_at", { ascending: false }),
-        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on, business_name, business_address, gstin, sac, rent_reminders_on, rent_steps, rent_repeat").maybeSingle(),
+        db.from("payment_settings").select("payee_name, upi_id, bank_name, account_name, account_number, ifsc, gst_on, monthly_price, onboarding_fee, business_name, business_address, gstin, sac, rent_reminders_on, rent_steps, rent_repeat").maybeSingle(),
         db.rpc("admin_same_person"),
         db.from("invoices").select("id, number, issued_on, taxable, half_gst, buyer, cancelled_at").order("created_at", { ascending: false }).limit(1000),
         db.rpc("admin_rents"),
@@ -144,8 +144,11 @@ Deno.serve(async (req) => {
       const percent = c.unit === "percent";
       const appliesTo = c.applies_to ?? "rent";
       if (!["rent", "fee", "both", "bill"].includes(appliesTo)) return json({ error: "bad_request" }, 400);
-      // The onboarding fee is ₹2,000. 100% off everything would leave no first payment to confirm.
-      const most = percent ? (["both", "bill"].includes(appliesTo) ? 99 : 100) : ["rent", "bill"].includes(appliesTo) ? 5999 : 2000;
+      const { data: found, error: pricesError } = await db.rpc("prices");
+      if (pricesError) throw pricesError;
+      const prices = found[0];
+      // 100% off everything would leave no first payment to confirm.
+      const most = percent ? (["both", "bill"].includes(appliesTo) ? 99 : 100) : ["rent", "bill"].includes(appliesTo) ? prices.monthly_price - 1 : prices.fee;
       if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > most) {
         return json({ error: `The discount must be between ${percent ? `1% and ${most}%` : `₹1 and ₹${most.toLocaleString("en-IN")}`}.` }, 400);
       }
@@ -181,6 +184,17 @@ Deno.serve(async (req) => {
       if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
       await log(action, undefined, value ? "on" : "off");
       const { error } = await db.from("payment_settings").upsert({ only_row: true, gst_on: value }, { onConflict: "only_row" });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "save_prices") {
+      const { monthly_price, onboarding_fee } = settings ?? {};
+      const whole = (n: unknown, low: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= 50000;
+      if (!whole(monthly_price, 1000)) return json({ error: "The monthly price must be between ₹1,000 and ₹50,000, without paise." }, 400);
+      if (!whole(onboarding_fee, 1)) return json({ error: "The onboarding fee must be between ₹1 and ₹50,000, without paise." }, 400);
+      await log(action, undefined, `₹${monthly_price} a month, ₹${onboarding_fee} onboarding fee`);
+      const { error } = await db.from("payment_settings").upsert({ only_row: true, monthly_price, onboarding_fee }, { onConflict: "only_row" });
       if (error) throw error;
       return json({ ok: true });
     }
@@ -602,7 +616,7 @@ Deno.serve(async (req) => {
         return json({
           error: {
             part: "The first payment is not complete yet. The invoice comes with the last part.",
-            no_details: "Add your business details under Payment details first.",
+            no_details: "Add your business details under Prices and payment first.",
           }[result] ?? "This payment has no invoice.",
         }, 400);
       }
@@ -653,9 +667,7 @@ Deno.serve(async (req) => {
           items.push(["Payment received", `₹${r.paid_total.toLocaleString("en-IN")}`]);
           items.push(["Your month starts", "The day you get your scooter"]);
           if (r.later_months !== null) {
-            const half = (r.later_gst / 2).toLocaleString("en-IN", { minimumFractionDigits: r.later_gst % 2 ? 2 : 0 });
-            const tax = r.later_gst ? `, including ₹${half} CGST and ₹${half} SGST` : "";
-            items.push(["From the second month", `₹${(r.later_months + r.later_gst).toLocaleString("en-IN")} a month${tax}`]);
+            items.push(["From the second month", `₹${r.later_months.toLocaleString("en-IN")} a month`]);
           }
         }
         const lines = items.map(([k, v]) => `${k}: ${v}`).join("\n");

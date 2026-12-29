@@ -3,6 +3,7 @@
 
 import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
+import Price from "@/components/Price";
 
 const LINK = "text-primary hover:underline";
 
@@ -34,7 +35,7 @@ const sections = [
     title: "4. The onboarding fee",
     body: (
       <p>
-        The one-time ₹2,000 onboarding fee is not refundable once we hand over the scooter, also when you return it in the
+        The one-time <Price of="fee" /> onboarding fee is not refundable once we hand over the scooter, also when you return it in the
         first 7 days or cancel later.
       </p>
     ),

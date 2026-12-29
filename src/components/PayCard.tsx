@@ -77,12 +77,8 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
       {p.first_due !== null && (
         <div className="space-y-3">
           <dl className="space-y-2">
-            <Row label="First month's rent" amount={rupees(p.monthly_price)} />
+            <Row label="First month's rent" note={p.gst_rate ? "GST included" : undefined} amount={rupees(p.monthly_price)} />
             {discount > 0 && <Row label={t("Promo code {code}", { code: p.coupon_code! })} amount={`− ${rupees(discount)}`} />}
-            {/* Half goes to the state and half to the centre, because riders and scooters are all in Karnataka. */}
-            {(p.first_gst ?? 0) > 0 && ["CGST", "SGST"].map((tax) => (
-              <Row key={tax} label={t("{tax} ({rate}%) on rent", { tax, rate: p.gst_rate / 2 })} amount={rupees((p.first_gst ?? 0) / 2)} />
-            ))}
             <Row label="Onboarding fee" note={p.gst_rate ? "One time, GST included. Not refundable." : "One time. Not refundable."} amount={rupees((p.fee ?? 0) + (p.fee_off ?? 0))} />
             {!!p.fee_off && <Row label={t("Promo code {code} on the fee", { code: p.coupon_code! })} amount={`− ${rupees(p.fee_off)}`} />}
             {!!p.bill_off && <Row label={t("Promo code {code} on the final bill", { code: p.coupon_code! })} note={p.gst_rate ? "GST included" : undefined} amount={`− ${rupees(p.bill_off)}`} />}
@@ -93,8 +89,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
             </div>
           </dl>
           <p className="rounded-md bg-muted p-3 text-sm">
-            From the second month: <span className="font-semibold">{rupees((p.later_months ?? 0) + (p.later_gst ?? 0))}</span> a month
-            {(p.later_gst ?? 0) > 0 && ` (${t("{rent} rent", { rent: rupees(p.later_months) })} + ${rupees((p.later_gst ?? 0) / 2)} CGST + ${rupees((p.later_gst ?? 0) / 2)} SGST)`}.
+            From the second month: <span className="font-semibold">{rupees(p.later_months)}</span> a month.
           </p>
         </div>
       )}

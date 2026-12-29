@@ -1,7 +1,10 @@
 import { Clock, MapPin, IndianRupee, Zap, Shield, Heart } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { usePrices } from "@/hooks/usePrices";
+import { t } from "@/i18n";
 
 const JourneyComparison = () => {
+  const prices = usePrices();
   return (
     <section className="py-14 md:py-20 bg-gradient-to-br from-primary/5 to-secondary/10 dark:from-primary/10 dark:to-background">
       <div className="container mx-auto px-4">
@@ -95,7 +98,7 @@ const JourneyComparison = () => {
               <div className="text-center">
                 <div className="font-bold text-green-800 dark:text-emerald-100 text-lg">Total Daily Travel Time: 50–60 minutes</div>
                 <div className="text-green-700 dark:text-emerald-200 text-sm font-medium mt-1">⏱️ Quality time saved: 1.5–2 hours every day</div>
-                <div className="text-green-600 dark:text-emerald-300 text-sm mt-1">Monthly Cost: from ₹6,000 (All inclusive)</div>
+                <div className="text-green-600 dark:text-emerald-300 text-sm mt-1">{t("Monthly Cost: from ₹{price} (All inclusive)", prices)}</div>
                 <div className="text-green-600 dark:text-emerald-300/80 text-xs mt-1">+ Safety, Convenience, Weather protection</div>
               </div>
             </div>

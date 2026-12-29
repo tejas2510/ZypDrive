@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { DEFAULT_PRICES } from "@/hooks/usePrices";
+import { rupees } from "@/lib/payments";
 
 type Field = "payee_name" | "upi_id" | "bank_name" | "account_name" | "account_number" | "ifsc";
 type Business = "business_name" | "business_address" | "gstin" | "sac";
-export type PaymentDetails = Record<Field | Business, string | null> & { gst_on: boolean };
+export type PaymentDetails = Record<Field | Business, string | null> & { gst_on: boolean; monthly_price: number; onboarding_fee: number };
 
 const FIELDS: { key: Field; label: string; example: string }[] = [
   { key: "upi_id", label: "UPI ID", example: "yourname@bank" },
@@ -34,6 +36,9 @@ export default function PaymentSettings({ details, cashfree, onChange }: {
   onChange: () => Promise<void>;
 }) {
   const [form, setForm] = useState<Partial<PaymentDetails>>(details ?? {});
+  // Text, so a box can be empty while typing.
+  const [monthly, setMonthly] = useState(String(details?.monthly_price ?? DEFAULT_PRICES.monthly));
+  const [fee, setFee] = useState(String(details?.onboarding_fee ?? DEFAULT_PRICES.fee));
   const [busy, setBusy] = useState(false);
 
   async function save(e: React.FormEvent) {
@@ -42,6 +47,19 @@ export default function PaymentSettings({ details, cashfree, onChange }: {
     try {
       await call({ action: "save_payment_settings", settings: form });
       toast({ title: "Payment details saved. Your team was emailed about the change." });
+      await onChange();
+    } catch (err) {
+      toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
+    }
+    setBusy(false);
+  }
+
+  async function savePrices(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await call({ action: "save_prices", settings: { monthly_price: Number(monthly), onboarding_fee: Number(fee) } });
+      toast({ title: "Prices saved. The website shows them now." });
       await onChange();
     } catch (err) {
       toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
@@ -70,7 +88,7 @@ export default function PaymentSettings({ details, cashfree, onChange }: {
     setBusy(true);
     try {
       await call({ action: "set_gst", value });
-      toast({ title: value ? "5% GST is now added to rent" : "GST is off" });
+      toast({ title: value ? "Invoices now show 5% GST" : "GST is off" });
       await onChange();
     } catch (err) {
       toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
@@ -80,14 +98,37 @@ export default function PaymentSettings({ details, cashfree, onChange }: {
 
   return (
     <div className="max-w-2xl space-y-6">
+      <Card className="p-5">
+        <form className="space-y-4" onSubmit={savePrices}>
+          <div>
+            <h2 className="font-heading text-xl">Prices</h2>
+            <p className="text-sm text-muted-foreground">What riders pay, with GST already in it. The website, the payment page and the terms all use these.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="price-monthly">Rent for a month (₹)</Label>
+              <Input id="price-monthly" type="number" required min={1000} max={50000} step={1} value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price-fee">Onboarding fee, paid once (₹)</Label>
+              <Input id="price-fee" type="number" required min={1} max={50000} step={1} value={fee} onChange={(e) => setFee(e.target.value)} />
+            </div>
+          </div>
+          <p className="rounded-md bg-muted p-3 text-sm">
+            A new rider pays <span className="font-medium">{rupees(Number(monthly) + Number(fee))}</span> first, then <span className="font-medium">{rupees(Number(monthly))}</span> a month.
+            Riders who already have a scooter pay the new rent from their next unpaid month. What they have paid does not change.
+          </p>
+          <Button type="submit" variant="hero" disabled={busy}>{busy ? "Saving…" : "Save prices"}</Button>
+        </form>
+      </Card>
       <Card className="space-y-2 p-5">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="gst" className="font-heading text-xl">Add 5% GST to rent</Label>
+          <Label htmlFor="gst" className="font-heading text-xl">Show 5% GST on invoices</Label>
           <Switch id="gst" checked={gstOn} disabled={busy} onCheckedChange={(v) => void switchGst(v)} />
         </div>
         <p className="text-sm text-muted-foreground">
-          2.5% CGST and 2.5% SGST, added to the rent after any discount. The ₹2,000 onboarding fee already includes its GST. The website shows "+ 5% GST" next to prices while this is on.
-          Riders who have already paid are not affected. Only collect GST if the business has a GST number.
+          2.5% CGST and 2.5% SGST. Your prices already include it, so riders pay the same with this on or off. While it is on, invoices show the GST part, and the website says "GST included".
+          Only turn it on if the business has a GST number.
         </p>
       </Card>
       <Card className="space-y-2 p-5">

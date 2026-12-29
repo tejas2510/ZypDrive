@@ -3,6 +3,7 @@
 
 import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
+import Price from "@/components/Price";
 
 const sections = [
   {
@@ -49,18 +50,18 @@ const sections = [
     body: (
       <ul className="list-disc pl-5 space-y-1">
         <li>
-          A one-time onboarding fee of <span className="font-medium text-foreground">₹2,000</span> is payable at the time of
+          A one-time onboarding fee of <span className="font-medium text-foreground"><Price of="fee" /></span> is payable at the time of
           joining, with the first month's rental. It is{" "}
           <span className="font-medium text-foreground">not refundable</span>, except when we cannot approve you.
         </li>
         <li>
-          The monthly rental is <span className="font-medium text-foreground">₹6,000</span>, for corporate employees with
+          The monthly rental is <span className="font-medium text-foreground"><Price of="price" /></span>, for corporate employees with
           proof of their work. Rentals are payable in advance and may be revised in line with operational costs. If the agreement
           is cancelled, the advance rental for the unused portion is non-refundable, except during the 7-day trial.
         </li>
         <li id="gst" className="scroll-mt-24">
-          * GST at 5% (2.5% CGST and 2.5% SGST) is added to the rental where it applies. The onboarding fee already includes its
-          GST. You see the full amount before you pay.
+          The rental and the onboarding fee include GST at 5% (2.5% CGST and 2.5% SGST) where it applies. You see the full
+          amount before you pay.
         </li>
         <li>
           You can pay once your online ID check has passed and your documents are uploaded, or once we have

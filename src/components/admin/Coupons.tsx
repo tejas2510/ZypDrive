@@ -27,14 +27,14 @@ const TARGETS: Record<Coupon["applies_to"], string> = { rent: "Rent", fee: "Onbo
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 /** `used` is how many riders have each code or paid with it, and `emails` are the riders' login emails. */
-export default function Coupons({ coupons, used, emails, onChange }: { coupons: Coupon[]; used: Record<string, number>; emails: string[]; onChange: () => Promise<void> }) {
+export default function Coupons({ coupons, used, emails, monthly, fee, onChange }: { coupons: Coupon[]; used: Record<string, number>; emails: string[]; monthly: number; fee: number; onChange: () => Promise<void> }) {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<string>();
   const set = (field: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  // The same limits as the server: the onboarding fee is ₹2,000, and nobody can pay nothing at all.
-  const most = form.unit === "percent" ? (["both", "bill"].includes(form.applies_to) ? 99 : 100) : ["rent", "bill"].includes(form.applies_to) ? 5999 : 2000;
+  // The same limits as the server: never more than the price, and nobody can pay nothing at all.
+  const most = form.unit === "percent" ? (["both", "bill"].includes(form.applies_to) ? 99 : 100) : ["rent", "bill"].includes(form.applies_to) ? monthly - 1 : fee;
   const off = `${form.unit === "percent" ? `${form.amount || 0}%` : `₹${Number(form.amount || 0).toLocaleString("en-IN")}`} off`;
   const months = form.months === "every" ? "every month's rent" : "the first month's rent";
   const summary = { rent: `${off} ${months}`, fee: `${off} the onboarding fee`, both: `${off} ${months}, and ${off} the onboarding fee`, bill: `${off} the first bill, with GST and the onboarding fee in it` }[form.applies_to];
@@ -120,7 +120,7 @@ export default function Coupons({ coupons, used, emails, onChange }: { coupons: 
             </div>
           </div>
           <p className="rounded-md bg-muted p-3 text-sm">
-            This code gives <span className="font-medium">{summary}</span>. {form.applies_to === "bill" ? "The rider pays exactly that much less." : "GST is worked out after the discount."}
+            This code gives <span className="font-medium">{summary}</span>. The rider pays exactly that much less.
           </p>
           <Button type="submit" variant="hero" disabled={busy}>Create code</Button>
         </form>

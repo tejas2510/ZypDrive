@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { usePrices } from "@/hooks/usePrices";
+import { t } from "@/i18n";
 import {
   Bike,
   Wallet,
@@ -29,12 +31,12 @@ const principles = [
   {
     icon: Users,
     title: "Share & save 50%",
-    desc: "Double ride is allowed. Split with a friend, colleague or loved one and bring your cost down to ₹3,000/month each.",
+    desc: "Double ride is allowed. Split with a friend, colleague or loved one and bring your cost down to ₹{half}/month each.",
   },
   {
     icon: ShieldCheck,
     title: "No down payment, no EMI stress",
-    desc: "No bank loans, no finance chasing you. ₹6,000/month (GST extra where it applies) plus a one-time ₹2,000 onboarding fee, not refundable.",
+    desc: "No bank loans, no finance chasing you. ₹{price}/month plus a one-time ₹{fee} onboarding fee, not refundable.",
   },
   {
     icon: Home,
@@ -59,6 +61,7 @@ const principles = [
 ];
 
 const About = () => {
+  const prices = usePrices();
   return (
     <main>
       <Navbar />
@@ -120,7 +123,7 @@ const About = () => {
                   <p.icon className="w-5 h-5 text-primary" />
                 </div>
                 <h3 className="font-heading text-lg">{p.title}</h3>
-                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{p.desc}</p>
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{t(p.desc, prices)}</p>
               </Card>
             ))}
           </div>

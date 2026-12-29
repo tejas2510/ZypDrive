@@ -3,6 +3,8 @@ import Footer from "@/components/landing/Footer";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
+import { usePrices } from "@/hooks/usePrices";
+import { t } from "@/i18n";
 import {
   MessageCircle,
   ClipboardList,
@@ -23,6 +25,8 @@ type Stage = {
   points: string[];
 };
 
+const GST_LINE = "GST is already in the price";
+
 const stages: Stage[] = [
   {
     icon: MessageCircle,
@@ -41,10 +45,10 @@ const stages: Stage[] = [
     title: "One simple plan",
     desc: "One price for everyone. We explain it before you pay.",
     points: [
-      "₹6,000 a month, for corporate employees",
+      "₹{price} a month, for corporate employees",
       "Unlimited km",
-      "GST at 5% is added to the rent where it applies",
-      "One-time onboarding fee of ₹2,000. It is not refundable",
+      GST_LINE,
+      "One-time onboarding fee of ₹{fee}. It is not refundable",
     ],
   },
   {
@@ -67,7 +71,7 @@ const stages: Stage[] = [
     desc: "We sign a simple 12-month subscription agreement and collect the first payment.",
     points: [
       "12-month rental agreement, explained line by line",
-      "First month's rent in advance + the ₹2,000 onboarding fee",
+      "First month's rent in advance + the ₹{fee} onboarding fee",
       "Pay as soon as your ID check passes. If we can't approve you after that, you get a full refund",
       "7-day trial: return the scooter within 7 days of handover and get your rent back, less any damage",
       "Insurance and RTO paperwork stay with us — nothing for you to chase",
@@ -123,6 +127,7 @@ const stages: Stage[] = [
 ];
 
 const Journey = () => {
+  const prices = usePrices();
   return (
     <main>
       <Navbar />
@@ -172,10 +177,10 @@ const Journey = () => {
                         <h2 className="font-heading text-xl md:text-2xl mt-1">{title}</h2>
                         <p className="text-sm text-muted-foreground mt-2">{desc}</p>
                         <ul className="mt-4 space-y-2 text-sm">
-                          {points.map((p) => (
+                          {points.filter((p) => p !== GST_LINE || prices.gst > 0).map((p) => (
                             <li key={p} className="flex gap-2">
                               <span className="mt-2 h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                              <span>{p}</span>
+                              <span>{t(p, prices)}</span>
                             </li>
                           ))}
                         </ul>
