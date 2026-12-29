@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Flower, Scooter } from "@/components/Scooter";
 import { Button } from "@/components/ui/button";
@@ -23,8 +24,23 @@ const FLOWERS = Array.from({ length: 34 }, (_, i) => {
   };
 });
 
-/** Shown once, when a rider comes back from paying. */
+const SECONDS = 5;
+
+/** Shown once, when a rider comes back from paying. It closes by itself. */
 export default function PaidCelebration({ amount, purpose, nextDue, onClose }: { amount: number; purpose: string; nextDue?: string | null; onClose: () => void }) {
+  // One more than we show, because the words only appear once the scooter has stopped.
+  const [left, setLeft] = useState(SECONDS + 1);
+
+  useEffect(() => {
+    // Waits while they are still in their UPI app, so they do not miss it.
+    const timer = setInterval(() => !document.hidden && setLeft((n) => n - 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (left <= 0) onClose();
+  }, [left, onClose]);
+
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -48,18 +64,19 @@ export default function PaidCelebration({ amount, purpose, nextDue, onClose }: {
             <div aria-hidden className="paid-road relative h-12 shrink-0 overflow-hidden">
               <div className="paid-lane absolute left-[-150vw] top-8 h-1.5" />
             </div>
-            <div className="paid-words mx-auto w-full max-w-md px-6 pb-10 pt-8 text-center">
+            <div className="paid-words mx-auto w-full max-w-md px-6 pb-6 pt-5 text-center">
               <Dialog.Title className="font-heading text-[clamp(2.25rem,11vw,3.75rem)] font-extrabold leading-tight tracking-tight">
                 {t("{amount} paid!", { amount: rupees(amount) })}
               </Dialog.Title>
-              <Dialog.Description className="mt-4 text-lg leading-relaxed">
+              <Dialog.Description className="mt-3 text-lg leading-normal">
                 {purpose === "first"
                   ? "Your scooter is one step closer. We'll check your details and email you."
                   : nextDue ? t("Your rent is paid. Next rent: {date}. Happy riding!", { date: day(nextDue) }) : "Your rent is paid. Happy riding!"}
               </Dialog.Description>
-              <Button size="lg" className="mt-7 w-full bg-white text-base font-semibold text-[hsl(167_77%_18%)] hover:bg-white/90" onClick={onClose}>
+              <Button size="lg" className="mt-5 w-full bg-white text-base font-semibold text-[hsl(167_77%_18%)] hover:bg-white/90" onClick={onClose}>
                 See my account
               </Button>
+              <p className="mt-3 text-sm text-white/80 tabular-nums">{t("Taking you to your account in {n}", { n: Math.max(1, Math.min(left, SECONDS)) })}</p>
             </div>
           </div>
         </Dialog.Content>
