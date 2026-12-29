@@ -68,7 +68,7 @@ const Hero = () => {
                 <li className="flex items-center gap-2"><Wrench className="text-primary" /> Free service, year 1</li>
               </ul>
 
-              <div className="mt-6 text-xs text-muted-foreground">Trusted by 120+ riders across Udupi, Manipal and Bengaluru</div>
+              <div className="mt-6 text-xs text-muted-foreground">Now in Udupi, Manipal and Bengaluru</div>
             </div>
 
             <div className="relative">
