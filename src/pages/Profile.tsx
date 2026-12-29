@@ -11,13 +11,14 @@ import AccountSettings from "@/components/AccountSettings";
 import DocumentsCard from "@/components/DocumentsCard";
 import HandoverCard from "@/components/HandoverCard";
 import InvoicesCard from "@/components/InvoicesCard";
+import Journey from "@/components/Journey";
 import PaidCelebration from "@/components/PaidCelebration";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
 import RefundCard from "@/components/RefundCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
-import { currentStep, isRefunded, stepPosition, type Progress } from "@/lib/riderSteps";
+import { currentStep, isRefunded, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
@@ -95,7 +96,6 @@ export default function Profile() {
   }, [user, orderId, setParams]);
 
   const step = progress && currentStep(progress);
-  const position = progress && stepPosition(progress);
   const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
 
   return (
@@ -108,16 +108,7 @@ export default function Profile() {
           {progress && <RiderStatusPill rider={progress} />}
         </div>
 
-        {position && (
-          <div className="mt-6">
-            <p className="text-sm text-muted-foreground">Step {position.at} of {position.of}</p>
-            <div aria-hidden className="mt-2 flex gap-1.5">
-              {Array.from({ length: position.of }, (_, i) => (
-                <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < position.at ? "bg-primary" : "bg-muted")} />
-              ))}
-            </div>
-          </div>
-        )}
+        {progress && !progress.started_on && <Journey progress={progress} className="mt-6" />}
 
         {orderId && <Notice title="We're checking your payment"><p className="text-muted-foreground">Please wait. Don't close this page.</p></Notice>}
         {payResult === "pending" && (
@@ -188,6 +179,12 @@ export default function Profile() {
         {user && <PaymentsCard key={`payments-${progress?.paid_total}-${progress?.refunded_total}`} />}
         {user && <InvoicesCard key={`invoices-${progress?.paid_total}`} />}
         {user && <HandoverCard />}
+
+        {progress?.started_on && (
+          <Fold title="Your journey">
+            <Journey progress={progress} className="mt-2" />
+          </Fold>
+        )}
 
         {user && step && ["kyc-wait", "pay", "check", "done", "refunded"].includes(step) && (
           <Fold title="My details and documents">

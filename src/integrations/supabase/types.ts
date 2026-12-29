@@ -448,6 +448,18 @@ export type Database = {
         }[]
       }
       has_password: { Args: never; Returns: boolean }
+      my_journey: {
+        Args: never
+        Returns: {
+          decided_on: string | null
+          documents_on: string | null
+          paid_amount: number | null
+          paid_on: string | null
+          refunded_on: string | null
+          signed_up_on: string
+          verified_on: string | null
+        }[]
+      }
       my_progress: {
         Args: Record<PropertyKey, never>
         Returns: {

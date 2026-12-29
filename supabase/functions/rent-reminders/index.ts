@@ -1,11 +1,27 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { cashfreeMode, openOrders, refundableOrders, settleOrder, settleRefunds } from "../_shared/cashfree.ts";
-import { rentEmail, sendEmail, teamRentEmail, TEAM_EMAIL } from "../_shared/email.ts";
+import { paymentHelpEmail, rentEmail, sendEmail, type Struggling, teamPaymentHelpEmail, teamRentEmail, TEAM_EMAIL } from "../_shared/email.ts";
 
 type Due = { user_id: string; login_email: string; rent_due: number; next_due: string; days_late: number; step: number };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/** Offers help to riders who tried to pay but did not finish, and tells the team. */
+async function offerPaymentHelp(db: SupabaseClient, waiting: string[]) {
+  const { data, error } = await db.rpc("take_payment_help", { p_waiting: waiting });
+  if (error) throw error;
+  const riders = data as Struggling[];
+  for (const r of riders) {
+    const mail = paymentHelpEmail(r.amount);
+    await sendEmail(r.login_email, mail.subject, mail.text, mail.html).catch((e) => console.error("payment help email failed", e));
+    // The email service allows only a few a second.
+    await new Promise((done) => setTimeout(done, 600));
+  }
+  if (!riders.length) return;
+  const mail = teamPaymentHelpEmail(riders);
+  await sendEmail(TEAM_EMAIL, mail.subject, mail.text, mail.html).catch((e) => console.error("team payment help email failed", e));
+}
 
 // Emails riders whose rent is due or late, then sends the team one list. The server's timer calls this a few times a day
 // (server/rent-reminders.sh). Each step is recorded, so calling it again never sends the same reminder twice.
@@ -16,9 +32,13 @@ Deno.serve(async (req) => {
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, key);
     // First pick up any online payment we were not told about, so nobody who has paid is reminded.
+    const waiting: string[] = [];
     for (const o of await openOrders(db)) {
-      await settleOrder(db, o.order_id).catch((e) => console.error("order check failed", o.order_id, e));
+      const result = await settleOrder(db, o.order_id).catch((e) => console.error("order check failed", o.order_id, e));
+      // Also when we could not find out: never tell someone who may have paid that they did not.
+      if (result !== "unpaid") waiting.push(o.order_id);
     }
+    if (cashfreeMode === "live") await offerPaymentHelp(db, waiting).catch((e) => console.error("payment help failed", e));
     if (cashfreeMode !== "off") {
       for (const id of await refundableOrders(db)) {
         await settleRefunds(db, id).catch((e) => console.error("refund check failed", id, e));

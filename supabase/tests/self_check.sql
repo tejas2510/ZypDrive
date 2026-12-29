@@ -130,6 +130,14 @@ BEGIN
   ASSERT public.subscribe_again() AND NOT public.subscribe_again(), 'once';
   ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 AND refunded_total = 0 AND decision IS NULL FROM public.riders WHERE user_id = b), 'starts again from nothing';
   ASSERT (SELECT count(*) > 0 FROM public.my_payments()), 'the old payments stay listed';
+  -- the journey: days of what was done, without anything from before starting again
+  ASSERT (SELECT signed_up_on IS NOT NULL AND paid_on IS NULL AND refunded_on IS NULL AND decided_on IS NULL FROM public.my_journey()), 'a new journey';
+  UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = b;
+  ASSERT (SELECT decided_on = (now() AT TIME ZONE 'Asia/Kolkata')::date FROM public.my_journey()), 'the day of the decision';
+  UPDATE public.rider_payments SET decided_at = '2026-01-01', handover_note = 'x' WHERE user_id = b;
+  ASSERT (SELECT decided_on < '2026-02-01' FROM public.my_journey()), 'other changes keep that day';
+  UPDATE public.rider_payments SET decision = NULL, handover_note = NULL WHERE user_id = b;
+  ASSERT (SELECT decided_on IS NULL FROM public.my_journey()), 'taken back';
   PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
   BEGIN
     INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (a, 5, 'rent', 'upi', 'REF1', current_date, 't');
@@ -370,6 +378,17 @@ BEGIN
     INSERT INTO public.rider_details (user_id, plan, phone, emergency_name, emergency_phone) VALUES (c, 'corporate', '0000000', 'Test', '0000000');
     INSERT INTO public.rider_payments (user_id, verified_in_person) VALUES (c, true);
     ASSERT (SELECT purpose = 'first' AND amount = 8300 FROM public.rider_due(c)), 'first payment';
+    -- opened the payment page and left
+    INSERT INTO public.cashfree_orders (order_id, user_id, amount, purpose, is_test, created_at) VALUES ('zyp_h1', c, 8300, 'first', false, now() - interval '2 hours'), ('zyp_h2', c, 8300, 'first', false, now() - interval '5 minutes');
+    ASSERT NOT EXISTS (SELECT 1 FROM public.take_payment_help('{}')), 'still trying';
+    UPDATE public.cashfree_orders SET created_at = now() - interval '1 hour' WHERE order_id = 'zyp_h2';
+    ASSERT NOT EXISTS (SELECT 1 FROM public.take_payment_help('{zyp_h1}')), 'a bank is still working on it';
+    ASSERT (SELECT count(*) = 1 AND max(order_id) = 'zyp_h2' AND max(amount) = 8300 FROM public.take_payment_help('{}')), 'offered help once, for the last try';
+    ASSERT NOT EXISTS (SELECT 1 FROM public.take_payment_help('{}')), 'not again this week';
+    UPDATE public.cashfree_orders SET help_sent_at = NULL;
+    UPDATE public.rider_payments SET blocked = true WHERE user_id = c;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.take_payment_help('{}')), 'nothing to pay now';
+    DELETE FROM public.cashfree_orders WHERE user_id = c;
     UPDATE public.rider_payments SET blocked = true WHERE user_id = c;
     ASSERT NOT EXISTS (SELECT 1 FROM public.rider_due(c)), 'on hold';
     UPDATE public.rider_payments SET blocked = false WHERE user_id = c;
@@ -451,6 +470,7 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.has_password()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.subscribe_again()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.my_journey()', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.reopen_payment(uuid)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
@@ -482,6 +502,7 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.record_cashfree_payment(text, text, text, date)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.record_cashfree_refund(text, text, text, int, text, date)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.cashfree_refunds', 'SELECT')
+    AND NOT has_function_privilege('authenticated', 'public.take_payment_help(text[])', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE'), 'grants';
 END $$;
 ROLLBACK;

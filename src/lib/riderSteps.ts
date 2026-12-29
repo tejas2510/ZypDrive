@@ -19,12 +19,3 @@ export function currentStep(p: Progress): Step {
   if (kyc === "In Review") return "kyc-wait";
   return p.first_paid || p.payment_claimed ? "check" : "pay";
 }
-
-/** Position for "Step 2 of 4". */
-export function stepPosition(p: Progress): { at: number; of: number } | null {
-  const order: Step[] = ["kyc", "details", "pay", "check"];
-  const step = currentStep(p);
-  // A result we are still waiting for counts as the ID check.
-  const at = order.indexOf(step === "kyc-wait" ? "kyc" : step);
-  return at < 0 ? null : { at: at + 1, of: order.length };
-}

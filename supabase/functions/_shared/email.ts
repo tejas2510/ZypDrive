@@ -346,6 +346,40 @@ export function paidOnlineEmail(loginEmail: string, p: PaymentLine): string {
   );
 }
 
+/** For a rider who opened the payment page but did not finish. */
+export function paymentHelpEmail(amount: number): { subject: string; text: string; html: string } {
+  const subject = "Need help with your payment?";
+  const intro = `You started paying ${rupees(amount)} for your Zypdrive scooter, but the payment did not finish.`;
+  const safe = "If money left your account, don't worry. Your bank sends it back by itself.";
+  const help = "Stuck? Reply to this email, or call or WhatsApp us on +91 91087 21342.";
+  return {
+    subject,
+    text: `${intro}\n\nTry again here: ${SITE}/profile\n\n${safe}\n\n${help}`,
+    html: layout(intro, subject, paragraph(intro) + paragraph(safe) + button(`${SITE}/profile`, "Finish my payment") + `<div style="height:24px"></div>${paragraph(help)}`,
+      "You got this because you tried to pay on zypdrive.com. We only send it once a week at most."),
+  };
+}
+
+export type Struggling = { login_email: string; phone: string | null; amount: number; tried_at: string };
+
+/** Tells the team who tried to pay and stopped, so they can call. */
+export function teamPaymentHelpEmail(riders: Struggling[]): { subject: string; text: string; html: string } {
+  const subject = riders.length === 1 ? `${riders[0].login_email} tried to pay but didn't finish` : `${riders.length} riders tried to pay but didn't finish`;
+  const line = (r: Struggling) =>
+    `${rupees(r.amount)}, ${new Date(r.tried_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}, phone ${r.phone ?? "not given"}`;
+  return {
+    subject,
+    text: `${riders.map((r) => `${r.login_email}: ${line(r)}`).join("\n")}\n\nWe emailed them to offer help. A quick call may help too.\n\n${SITE}/admin`,
+    html: layout(
+      "A quick call may help them finish.",
+      riders.length === 1 ? "A rider didn't finish paying" : "Riders who didn't finish paying",
+      paragraph("They opened the payment page but have not paid. We emailed them to offer help. A quick call may help too.") +
+        facts(riders.map((r) => [escapeHtml(r.login_email), escapeHtml(line(r))])) + button(`${SITE}/admin`, "Open admin"),
+      "Internal alert for the Zypdrive team.",
+    ),
+  };
+}
+
 export function claimRejectedEmail(reason: string): string {
   return layout(
     "Please check the payment ID and send it again.",
