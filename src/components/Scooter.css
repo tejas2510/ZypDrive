@@ -1,0 +1,10 @@
+/* Whatever holds the scooter sets --ride, the time and pace it comes in with, so the wheels slow down with it. */
+.scooter-wheel { transform-box: fill-box; transform-origin: center; }
+.scooter-body { transform-box: view-box; transform-origin: 318px 277px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scooter-wheel { animation: scooter-spin var(--ride) both; }
+  .scooter-body { animation: scooter-brake 0.7s 1.15s ease-out both; }
+}
+@keyframes scooter-spin { from { transform: rotate(-1800deg); } }
+@keyframes scooter-brake { 35% { transform: rotate(4deg); } 70% { transform: rotate(-1.2deg); } }

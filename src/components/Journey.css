@@ -1,0 +1,24 @@
+.journey {
+  --ride: 1.6s cubic-bezier(0.12, 0.72, 0.3, 1);
+  --sky-top: 338 100% 96%;
+  --sky-low: 338 100% 90%;
+  --far: 338 92% 84%;
+  --near: 167 45% 66%;
+}
+.dark .journey {
+  --sky-top: 338 30% 16%;
+  --sky-low: 338 38% 24%;
+  --far: 338 40% 34%;
+  --near: 167 40% 26%;
+}
+.journey-sky { background: linear-gradient(hsl(var(--sky-top)), hsl(var(--sky-low))); }
+.journey-far { fill: hsl(var(--far)); }
+.journey-near { fill: hsl(var(--near)); }
+.journey-road { background: hsl(167 80% 17%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey-ride { animation: journey-ride var(--ride) both; }
+  .journey-back { animation: journey-back var(--ride) both; }
+}
+@keyframes journey-ride { from { transform: translateX(-100vw); } }
+@keyframes journey-back { from { transform: translateX(100vw); } }

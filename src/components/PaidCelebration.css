@@ -14,16 +14,12 @@
   width: 300vw;
   background: repeating-linear-gradient(90deg, hsl(var(--blush)) 0 44px, transparent 44px 88px);
 }
-.paid-wheel { transform-box: fill-box; transform-origin: center; }
-.paid-body { transform-box: view-box; transform-origin: 318px 277px; }
 .paid-flower { transform: translate(var(--x), var(--y)) rotate(var(--turn)); }
 
 @media (prefers-reduced-motion: no-preference) {
   .paid-hills { animation: paid-pass var(--ride) both; --far: 9vw; }
   .paid-lane { animation: paid-pass var(--ride) both; --far: 150vw; }
   .paid-ride { animation: paid-ride var(--ride) both; }
-  .paid-wheel { animation: paid-spin var(--ride) both; }
-  .paid-body { animation: paid-brake 0.7s 1.15s ease-out both; }
   .paid-flower { animation: paid-flower var(--time) 1.25s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
   .paid-stays { animation-name: paid-throw; animation-duration: 1.1s; }
   .paid-words > * { animation: paid-pop 0.5s 1.2s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
@@ -32,8 +28,6 @@
 }
 @keyframes paid-ride { from { transform: translateX(-100vw); } }
 @keyframes paid-pass { from { transform: translateX(var(--far)); } }
-@keyframes paid-spin { from { transform: rotate(-1800deg); } }
-@keyframes paid-brake { 35% { transform: rotate(4deg); } 70% { transform: rotate(-1.2deg); } }
 @keyframes paid-pop { from { opacity: 0; transform: translateY(18px) scale(0.94); } }
 @keyframes paid-throw { from { opacity: 0; transform: scale(0); } }
 @keyframes paid-flower {
