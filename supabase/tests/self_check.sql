@@ -426,6 +426,26 @@ BEGIN
     ASSERT public.record_cashfree_refund('zyp_1', 'CF1', 'R1', 300, 'ARN1', v_today) IS NULL, 'a line the team removed stays removed';
   END;
 
+  -- live pages: every change adds one to the number of the rider it is about, and to the team's
+  DECLARE v_a bigint; v_b bigint; v_team bigint;
+  BEGIN
+    INSERT INTO public.admins (user_id) VALUES (b) ON CONFLICT DO NOTHING;
+    PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+    v_team := public.change_count(true); v_b := public.change_count(false);
+    PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+    ASSERT public.change_count(true) = 0, 'a rider gets nothing about others';
+    v_a := public.change_count(false);
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (a, 7, 'other', 'cash', current_date, 'live');
+    ASSERT public.change_count(false) = v_a + 1, 'their own change';
+    UPDATE public.payments SET removed_at = now() WHERE recorded_by = 'live';
+    INSERT INTO storage.objects (id, bucket_id, name) VALUES (gen_random_uuid(), 'handover', a || '/x.jpg'), (gen_random_uuid(), 'rider-documents', a || '/y.jpg');
+    ASSERT public.change_count(false) = v_a + 3, 'a removed line, and a handover photo';
+    PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+    ASSERT public.change_count(false) = v_b AND public.change_count(true) = v_team + 3, 'another rider hears nothing, the team everything';
+    DELETE FROM public.admins WHERE user_id = b;
+    PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+  END;
+
   -- a password set after joining with Google
   PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
   UPDATE auth.users SET encrypted_password = NULL WHERE id = a;
@@ -483,6 +503,8 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.has_password()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.subscribe_again()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_journey()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.change_count(boolean)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.changes', 'SELECT')
     AND NOT has_function_privilege('anon', 'public.remove_my_coupon()', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.delete_coupon(text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupon_riders', 'SELECT')

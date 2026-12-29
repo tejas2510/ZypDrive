@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -64,13 +64,15 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Riders use this as it is. In /admin, `team` sends everything through the admin server function instead. */
-export default function DocumentsCard({ userId, onChange, team, heading = true, settled = false }: {
+export default function DocumentsCard({ userId, onChange, team, heading = true, settled = false, version }: {
   userId: string;
   onChange: () => void;
   team?: Call;
   heading?: boolean;
   /** Nothing more is needed, so do not ask for files they never sent. */
   settled?: boolean;
+  /** A new one loads everything again, and leaves alone what they are typing. */
+  version?: string | number;
 }) {
   const words = team ? WORDS.team : WORDS.rider;
   const [saved, setSaved] = useState<Details | null>();
@@ -84,15 +86,19 @@ export default function DocumentsCard({ userId, onChange, team, heading = true, 
 
   const call = useCallback<Call>((body) => (team ? team({ ...body, user_id: userId }) : callAsRider(body)), [team, userId]);
 
-  const refresh = useCallback(async () => {
+  const typing = useRef(false);
+  typing.current = editing && saved !== undefined;
+
+  const refresh = useCallback(async (keepTyping = false) => {
     try {
       const { details: row, documents } = team
         ? await call<{ details: Details | null; documents: Doc[] }>({ action: "view_details" })
         : await loadAsRider(userId);
       setSaved(row);
+      setDocs(documents);
+      if (keepTyping && typing.current) return;
       setForm(row ?? {});
       setEditing(!row?.phone);
-      setDocs(documents);
     } catch (e) {
       console.error("documents failed to load", e);
       if (team) problem(e);
@@ -100,8 +106,8 @@ export default function DocumentsCard({ userId, onChange, team, heading = true, 
   }, [userId, team, call]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void refresh(true);
+  }, [refresh, version]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();

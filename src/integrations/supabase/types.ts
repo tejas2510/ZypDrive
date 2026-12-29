@@ -447,6 +447,7 @@ export type Database = {
           reference: string | null
         }[]
       }
+      change_count: { Args: { p_team: boolean }; Returns: number }
       has_password: { Args: never; Returns: boolean }
       my_journey: {
         Args: never

@@ -9,8 +9,8 @@ type Handover = {
   note: string | null;
 };
 
-/** Photos of the scooter at handover, and signed papers. Shows nothing until our team has added some. */
-export default function HandoverCard() {
+/** Photos of the scooter at handover, and signed papers. Shows nothing until our team has added some. A new `version` loads them again. */
+export default function HandoverCard({ version }: { version: string }) {
   const [handover, setHandover] = useState<Handover>();
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function HandoverCard() {
       if (error) console.error("handover photos failed to load", error);
       else if (data) setHandover(data);
     });
-  }, []);
+  }, [version]);
 
   if (!handover) return null;
   // `files` is missing for a minute after a release, until the server function is updated too.

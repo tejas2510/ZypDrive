@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronRight, Circle, Clock, X } from "lucide-react";
 import { call } from "@/components/admin/api";
 import Delivery from "@/components/admin/Delivery";
@@ -158,6 +158,13 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
     }
     setReportLoading(false);
   }
+
+  // What is already open loads again when the rider sends something new.
+  useEffect(() => {
+    if (docs) void showDocuments();
+    if (report) void showReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rider.version]);
 
   function go(next: string) {
     setTab(next);
@@ -436,6 +443,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             {filling && (
               <DocumentsCard
                 userId={rider.user_id}
+                version={rider.version}
                 team={call}
                 onChange={() => {
                   void load();
@@ -494,7 +502,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
         </TabsContent>
 
         <TabsContent forceMount value="payments" className={pane}>
-          <Payments userId={rider.user_id} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} rent={rider.next_due ? `Rent of ${rupees(rider.rent_due ?? 0)} is ${dueText(rider.days_late ?? 0)}.` : undefined} onChange={load} />
+          <Payments userId={rider.user_id} version={rider.version} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} rent={rider.next_due ? `Rent of ${rupees(rider.rent_due ?? 0)} is ${dueText(rider.days_late ?? 0)}.` : undefined} onChange={load} />
           <div className="flex items-center justify-between gap-4 border-t pt-5">
             <Label htmlFor="block-payment" className="leading-5">Stop this rider from paying</Label>
             <Switch
@@ -508,8 +516,8 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
         </TabsContent>
 
         <TabsContent forceMount value="scooter" className={pane}>
-          <Handover userId={rider.user_id} note={rider.handover_note} onSaved={load} />
-          <div className="border-t pt-5"><RiderFiles userId={rider.user_id} /></div>
+          <Handover userId={rider.user_id} version={rider.version} note={rider.handover_note} onSaved={load} />
+          <div className="border-t pt-5"><RiderFiles userId={rider.user_id} version={rider.version} /></div>
         </TabsContent>
 
         <TabsContent forceMount value="account" className={pane}>

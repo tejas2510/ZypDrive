@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useLive } from "@/hooks/useLive";
 import { useSession } from "@/hooks/useSession";
 import { toast } from "@/hooks/use-toast";
 import { call } from "@/components/admin/api";
@@ -42,6 +43,7 @@ type Overview = {
   coupons: Coupon[];
   /** One line for each rider who has a code or paid with it. Missing for a minute after a release. */
   coupon_uses?: { code: string }[];
+  changes?: { key: string; n: number }[];
   payment_settings: (PaymentDetails & RentSettings) | null;
   rents: Pick<Rider, "user_id" | "ended_on" | "next_due" | "days_late" | "rent_due" | "monthly" | "reminded_at">[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
@@ -154,7 +156,8 @@ export default function Admin() {
     try {
       const next = await call<Overview>({ action: "overview" });
       const rents = new Map(next.rents.map((r) => [r.user_id, r]));
-      setData({ ...next, riders: next.riders.map((r) => ({ ...r, ...rents.get(r.user_id) })) });
+      const versions = new Map(next.changes?.map((c) => [c.key, c.n]));
+      setData({ ...next, riders: next.riders.map((r) => ({ ...r, ...rents.get(r.user_id), version: versions.get(r.user_id) })) });
       setGate(undefined);
     } catch (e) {
       setGate((e as Error).message);
@@ -164,6 +167,9 @@ export default function Admin() {
   useEffect(() => {
     if (userId) void load();
   }, [userId, load]);
+
+  // What riders, Cashfree or another admin do shows up without a refresh.
+  useLive(!!data, () => void load(), true);
 
   async function run(body: Action, done: string) {
     try {

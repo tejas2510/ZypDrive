@@ -15,7 +15,7 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Scooter photos and a note for one rider. The rider sees both on their profile. */
-export default function Handover({ userId, note, onSaved }: { userId: string; note: string | null; onSaved: () => Promise<void> }) {
+export default function Handover({ userId, version, note, onSaved }: { userId: string; version?: number; note: string | null; onSaved: () => Promise<void> }) {
   const [photos, setPhotos] = useState<Photo[]>();
   const [text, setText] = useState(note ?? "");
   const [busy, setBusy] = useState<string>();
@@ -31,7 +31,7 @@ export default function Handover({ userId, note, onSaved }: { userId: string; no
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, version]);
 
   async function upload(files: File[]) {
     let added = 0;

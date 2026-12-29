@@ -14,7 +14,7 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Signed papers and anything else to keep for one rider. The rider can open them from their profile. */
-export default function RiderFiles({ userId }: { userId: string }) {
+export default function RiderFiles({ userId, version }: { userId: string; version?: number }) {
   const [files, setFiles] = useState<RiderFile[]>();
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<File[]>([]);
@@ -32,7 +32,7 @@ export default function RiderFiles({ userId }: { userId: string }) {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, version]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();

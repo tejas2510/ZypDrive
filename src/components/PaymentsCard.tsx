@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { day, METHODS, PURPOSES, rupees, type Payment } from "@/lib/payments";
 
-/** A rider's own payments. Shows nothing until there is one. */
-export default function PaymentsCard() {
+/** A rider's own payments. Shows nothing until there is one. A new `version` loads them again. */
+export default function PaymentsCard({ version }: { version: string }) {
   const [payments, setPayments] = useState<Payment[]>([]);
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export default function PaymentsCard() {
       if (error) console.error("payments failed to load", error);
       else setPayments(data);
     });
-  }, []);
+  }, [version]);
 
   if (payments.length === 0) return null;
 

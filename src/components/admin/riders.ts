@@ -2,6 +2,8 @@ import { rupees } from "@/lib/payments";
 
 export type Rider = {
   user_id: string;
+  /** Goes up with every change to this rider's data. */
+  version?: number;
   login_email: string;
   signed_up_at: string;
   last_sign_in_at: string | null;

@@ -129,10 +129,11 @@ Deno.serve(async (req) => {
         db.from("invoices").select("id, number, issued_on, taxable, half_gst, buyer, cancelled_at").order("created_at", { ascending: false }).limit(1000),
         db.rpc("admin_rents"),
         db.from("coupon_riders").select("code"),
+        db.from("changes").select("key, n"),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses] = results.map((r) => r.data);
-      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses, didit_balance: await balance, cashfree: cashfreeMode });
+      const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses, changes] = results.map((r) => r.data);
+      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses, changes, didit_balance: await balance, cashfree: cashfreeMode });
     }
 
     if (action === "add_coupon") {

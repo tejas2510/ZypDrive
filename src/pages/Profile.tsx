@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useLive } from "@/hooks/useLive";
 import { useSession } from "@/hooks/useSession";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -54,6 +55,7 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const orderId = params.get("order_id");
   const [started, setStarted] = useState<Started>();
+  const [changes, setChanges] = useState(0);
   const [payResult, setPayResult] = useState<string>();
   const [paid, setPaid] = useState<{ amount: number; purpose: string }>();
 
@@ -69,7 +71,7 @@ export default function Profile() {
       .eq("user_id", user.id)
       .maybeSingle()
       .then(({ data }) => setReason(data?.reason ?? null));
-  }, [user]);
+  }, [user, changes]);
 
   const loadProgress = useCallback(async () => {
     const { data, error } = await supabase.rpc("my_progress");
@@ -80,6 +82,12 @@ export default function Profile() {
   useEffect(() => {
     if (user && !orderId) void loadProgress();
   }, [user, orderId, loadProgress]);
+
+  // Whatever our team, Cashfree or the ID check does shows up here without a reload.
+  useLive(!!user && !orderId, () => {
+    void loadProgress();
+    setChanges((n) => n + 1);
+  });
 
   // Back from Cashfree's page. Ask our server what happened before showing anything.
   useEffect(() => {
@@ -100,17 +108,28 @@ export default function Profile() {
   const holding = !!progress && progress.first_paid && progress.paid_total > 0;
   useEffect(() => {
     if (!user || !holding) return setStarted(undefined);
-    supabase.functions
-      .invoke<{ recorded: boolean; started: { amount: number; started_on: string; method: string }[] }>("cashfree", { body: { action: "refunds" } })
-      .then(({ data, error }) => {
-        // Also while online payment is off. The page works without it.
-        if (error || !data) return console.error("refund check failed", error);
-        const last = data.started.at(-1);
-        setStarted(last && { amount: data.started.reduce((sum, r) => sum + r.amount, 0), on: last.started_on, by: arrivesBy({ method: last.method, paid_on: last.started_on }) });
-        if (data.recorded) void loadProgress();
-      });
-  }, [user, holding, loadProgress]);
+    let left = false;
+    const ask = () =>
+      supabase.functions
+        .invoke<{ recorded: boolean; started: { amount: number; started_on: string; method: string }[] }>("cashfree", { body: { action: "refunds" } })
+        .then(({ data, error }) => {
+          if (left) return;
+          // Also while online payment is off. The page works without it.
+          if (error || !data) return console.error("refund check failed", error);
+          const last = data.started.at(-1);
+          setStarted(last && { amount: data.started.reduce((sum, r) => sum + r.amount, 0), on: last.started_on, by: arrivesBy({ method: last.method, paid_on: last.started_on }) });
+          if (data.recorded) void loadProgress();
+        });
+    void ask();
+    // Cashfree does not tell us when a refund starts, so an open page asks once a minute.
+    const timer = setInterval(() => !document.hidden && void ask(), 60_000);
+    return () => {
+      left = true;
+      clearInterval(timer);
+    };
+  }, [user, holding, changes, loadProgress]);
 
+  const version = `${changes}-${progress?.paid_total}-${progress?.refunded_total}`;
   const step = progress && currentStep(progress);
   // Everything they paid is on its way back, so nothing else is going on.
   const refunding = !!started && !!progress && !progress.started_on && started.amount >= progress.paid_total;
@@ -192,12 +211,11 @@ export default function Profile() {
           <RefundCard amount={progress.refunded_total} onAgain={step === "refunded" ? loadProgress : undefined} />
         )}
         {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
-        {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} />}
+        {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} version={version} />}
 
-        {/* The keys load both lists again after a payment. */}
-        {user && <PaymentsCard key={`payments-${progress?.paid_total}-${progress?.refunded_total}`} />}
-        {user && <InvoicesCard key={`invoices-${progress?.paid_total}`} />}
-        {user && <HandoverCard />}
+        {user && <PaymentsCard version={version} />}
+        {user && <InvoicesCard version={version} />}
+        {user && <HandoverCard version={version} />}
 
         {progress?.started_on && (
           <Fold title="Your journey">
@@ -207,7 +225,7 @@ export default function Profile() {
 
         {user && step && ["kyc-wait", "pay", "check", "done", "refunded"].includes(step) && (
           <Fold title="My details and documents">
-            <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} settled={progress?.documents_status === "approved"} />
+            <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} settled={progress?.documents_status === "approved"} version={version} />
           </Fold>
         )}
 

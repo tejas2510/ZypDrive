@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DiditSdk } from "@didit-protocol/sdk-web";
 import { supabase } from "@/integrations/supabase/client";
+import { useLive } from "@/hooks/useLive";
 import { useSession } from "@/hooks/useSession";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -52,6 +53,7 @@ export default function Kyc() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useLive(!!user, () => void refresh());
 
   // Didit's popup does not tell us when someone finishes on their phone, so keep asking our own server.
   const watching = waiting || status === "In Progress" || status === "Awaiting User";

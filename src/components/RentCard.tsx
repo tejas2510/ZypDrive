@@ -24,7 +24,7 @@ export default function RentCard({ progress: p, onChange }: { progress: Progress
       if (error) console.error("payment details failed to load", error);
       setDetails(data?.[0] ?? null);
     });
-  }, [open]);
+  }, [open, p]);
 
   if (!p.rent_due || !p.next_due) return null;
 

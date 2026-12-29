@@ -44,7 +44,7 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
       if (failed) console.error("payment details failed to load", failed);
       setDetails(data?.[0] ?? null);
     });
-  }, []);
+  }, [p]);
 
   async function addCode(e: React.FormEvent) {
     e.preventDefault();

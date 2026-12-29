@@ -10,8 +10,8 @@ import { day, rupees, savePdf } from "@/lib/payments";
 
 type Invoice = { id: string; number: string; issued_on: string; total: number };
 
-/** A rider's own invoices. Shows nothing until there is one. */
-export default function InvoicesCard() {
+/** A rider's own invoices. Shows nothing until there is one. A new `version` loads them again. */
+export default function InvoicesCard({ version }: { version: string }) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [busy, setBusy] = useState<string>();
 
@@ -20,7 +20,7 @@ export default function InvoicesCard() {
       if (error) console.error("invoices failed to load", error);
       else setInvoices(data);
     });
-  }, []);
+  }, [version]);
 
   async function download(id: string) {
     setBusy(id);

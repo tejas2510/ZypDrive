@@ -17,8 +17,9 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Money the team collected or returned itself. `due` is the first payment for this rider, or null before they fill in their details. */
-export default function Payments({ userId, due, paid, firstPaid, rent, onChange }: {
+export default function Payments({ userId, version, due, paid, firstPaid, rent, onChange }: {
   userId: string;
+  version?: number;
   due: number | null;
   paid: number;
   firstPaid: boolean;
@@ -46,7 +47,7 @@ export default function Payments({ userId, due, paid, firstPaid, rent, onChange 
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, version]);
 
   const refund = form.kind === "refund";
   const amount = Number(form.amount);
