@@ -346,6 +346,20 @@ export function paidOnlineEmail(loginEmail: string, p: PaymentLine): string {
   );
 }
 
+/** Tells the team that Cashfree took a different amount than we asked for. We did not count the payment. */
+export function wrongAmountEmail(loginEmail: string, amount: number, paid: string, orderId: string, reference: string): { subject: string; text: string; html: string } {
+  const subject = `Please check a payment from ${loginEmail}`;
+  const intro = `We asked for ${rupees(amount)}, but Cashfree reports a different amount, so we did not count this payment.`;
+  const next = "Look it up in Cashfree. Then refund it there, or add it by hand in admin.";
+  return {
+    subject,
+    text: `${intro}\n\nCashfree reports: ${paid}\nOrder: ${orderId}\nPayment ID: ${reference}\n\n${next}\n\n${SITE}/admin`,
+    html: layout(intro, "A payment has the wrong amount", paragraph(intro) + paragraph(next) +
+      facts([["Login email", loginEmail], ["We asked for", rupees(amount)], ["Cashfree reports", paid], ["Cashfree order", orderId], ["Cashfree payment ID", reference]]) +
+      button(`${SITE}/admin`, "Open admin"), "Internal alert for the Zypdrive team."),
+  };
+}
+
 /** For a rider who opened the payment page but did not finish. */
 export function paymentHelpEmail(amount: number): { subject: string; text: string; html: string } {
   const subject = "Need help with your payment?";

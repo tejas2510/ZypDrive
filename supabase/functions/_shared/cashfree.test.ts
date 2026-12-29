@@ -18,16 +18,31 @@ Deno.test("accepts only what Cashfree signed", async () => {
   same(await signedByCashfree(raw, "1746427759733", good, ""), false);
 });
 
+const full = { order_amount: 6800, order_currency: "INR", payment_amount: 6800, payment_currency: "INR" };
+
 Deno.test("reads the attempts on an order", () => {
   const at = "2026-12-28T23:50:00+05:30";
-  same(readAttempts([]), { result: "unpaid" });
-  same(readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { cf_payment_id: "2", payment_status: "USER_DROPPED" }]), { result: "unpaid" });
-  same(readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { cf_payment_id: "2", payment_status: "PENDING" }]), { result: "pending" });
+  same(readAttempts([], 6800), { result: "unpaid" });
+  same(readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { cf_payment_id: "2", payment_status: "USER_DROPPED" }], 6800), { result: "unpaid" });
+  same(readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { cf_payment_id: "2", payment_status: "PENDING" }], 6800), { result: "pending" });
   same(
-    readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { cf_payment_id: 2, payment_status: "SUCCESS", payment_group: "upi_credit_card", payment_completion_time: at }]),
+    readAttempts([{ cf_payment_id: "1", payment_status: "FAILED" }, { ...full, cf_payment_id: 2, payment_status: "SUCCESS", payment_group: "upi_credit_card", payment_completion_time: at }], 6800),
     { result: "paid", paid: { method: "upi", reference: "2", paid_on: "2026-12-28" } },
   );
-  same(readAttempts([{ cf_payment_id: "3", payment_status: "SUCCESS", payment_group: "credit_card", payment_time: at }]).paid?.method, "online");
+  same(readAttempts([{ ...full, cf_payment_id: "3", payment_status: "SUCCESS", payment_group: "credit_card", payment_time: at }], 6800).paid?.method, "online");
+});
+
+Deno.test("counts a payment only when it covers the order", () => {
+  const read = (changes: object) => readAttempts([{ ...full, ...changes, cf_payment_id: "1", payment_status: "SUCCESS" }], 6800);
+  const wrong = [{ order_amount: 1, payment_amount: 1 }, { order_amount: 1 }, { payment_amount: 1 }, { order_currency: "USD" }, { order_amount: undefined }, { payment_amount: undefined }];
+  for (const changes of wrong) {
+    const { result, paid, wrong: found } = read(changes);
+    same([result, paid === undefined, found?.cf_payment_id], ["pending", true, "1"]);
+  }
+  // A service fee, an offer and a foreign card.
+  for (const changes of [{}, { payment_amount: 6900 }, { payment_amount: 6700, payment_offers: [{}] }, { payment_amount: 80.5, payment_currency: "USD" }]) {
+    same([read(changes).result, read(changes).wrong], ["paid", undefined]);
+  }
 });
 
 Deno.test("is off without keys", () => same(cashfreeMode, "off"));

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { paidOnlineEmail, receipt, sendEmail, SITE, TEAM_EMAIL } from "./email.ts";
+import { paidOnlineEmail, receipt, sendEmail, SITE, TEAM_EMAIL, wrongAmountEmail } from "./email.ts";
 import { type InvoiceFile, issueInvoice } from "./invoice.ts";
 
 const ID = Deno.env.get("CASHFREE_CLIENT_ID") ?? "";
@@ -37,12 +37,31 @@ export async function signedByCashfree(raw: string, timestamp: string, signature
 
 const dayInIndia = (at?: string | null) => (at ? new Date(at) : new Date()).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-type Attempt = { cf_payment_id: string | number; payment_status: string; payment_group?: string; payment_time?: string; payment_completion_time?: string };
+type Attempt = {
+  cf_payment_id: string | number;
+  payment_status: string;
+  payment_group?: string;
+  payment_time?: string;
+  payment_completion_time?: string;
+  order_amount?: number;
+  order_currency?: string;
+  payment_amount?: number;
+  payment_currency?: string;
+  payment_offers?: unknown[] | null;
+};
 export type OrderResult = "paid" | "pending" | "unpaid";
 
-/** What the attempts on one order add up to. */
-export function readAttempts(attempts: Attempt[]): { result: OrderResult; paid?: { method: string; reference: string; paid_on: string } } {
-  const paid = attempts.find((a) => a.payment_status === "SUCCESS");
+/** The paid amount may honestly differ from the order: a service fee adds to it, an offer lowers it, and a foreign card has its own currency. */
+const coversOrder = (a: Attempt, amount: number) =>
+  a.order_currency === "INR" && a.order_amount === amount &&
+  (a.payment_currency !== "INR" || (a.payment_amount ?? 0) >= amount || !!a.payment_offers?.length);
+
+/** What the attempts on one order of `amount` rupees add up to. `wrong` is a finished payment that does not cover it: never count that one. */
+export function readAttempts(attempts: Attempt[], amount: number): { result: OrderResult; paid?: { method: string; reference: string; paid_on: string }; wrong?: Attempt } {
+  const done = attempts.filter((a) => a.payment_status === "SUCCESS");
+  const paid = done.find((a) => coversOrder(a, amount));
+  // Pending, so the rider is not asked to pay again while the team looks.
+  if (!paid && done.length) return { result: "pending", wrong: done[0] };
   if (!paid) return { result: attempts.some((a) => a.payment_status === "PENDING") ? "pending" : "unpaid" };
   const at = paid.payment_completion_time ?? paid.payment_time;
   return {
@@ -55,18 +74,38 @@ export function readAttempts(attempts: Attempt[]): { result: OrderResult; paid?:
   };
 }
 
+/** Tells the team, once for each order, that Cashfree took a different amount than we asked for. */
+async function reportWrongAmount(db: SupabaseClient, orderId: string, userId: string, amount: number, wrong: Attempt) {
+  console.error("wrong amount paid", orderId, amount, wrong);
+  // The same mark as the "didn't finish paying" email, because an order never needs both.
+  const { data: first, error } = await db.from("cashfree_orders").update({ help_sent_at: new Date().toISOString() }).eq("order_id", orderId).is("help_sent_at", null).select("order_id");
+  if (error) throw error;
+  if (!first.length) return;
+  try {
+    const { data: found, error: userError } = await db.auth.admin.getUserById(userId);
+    if (userError) throw userError;
+    const mail = wrongAmountEmail(found.user!.email!, amount, `${wrong.payment_amount} ${wrong.payment_currency}`, orderId, String(wrong.cf_payment_id));
+    await sendEmail(TEAM_EMAIL, mail.subject, mail.text, mail.html);
+  } catch (e) {
+    // Taken back, so the next check tries again.
+    await db.from("cashfree_orders").update({ help_sent_at: null }).eq("order_id", orderId);
+    throw e;
+  }
+}
+
 /**
  * Asks Cashfree about one of our orders. If it is paid, records it and emails the receipt and invoice.
  * Safe to call any number of times: the database takes each order once.
  */
 export async function settleOrder(db: SupabaseClient, orderId: string): Promise<OrderResult> {
-  const { data: order, error } = await db.from("cashfree_orders").select("user_id, is_test, paid_at").eq("order_id", orderId).single();
+  const { data: order, error } = await db.from("cashfree_orders").select("user_id, amount, is_test, paid_at").eq("order_id", orderId).single();
   if (error) throw error;
   if (order.paid_at) return "paid";
   // Test orders do not exist on the live account, and the other way round.
   if (order.is_test !== (cashfreeMode === "test")) return "unpaid";
 
-  const { result, paid } = readAttempts((await cashfree(`/orders/${encodeURIComponent(orderId)}/payments`)) ?? []);
+  const { result, paid, wrong } = readAttempts((await cashfree(`/orders/${encodeURIComponent(orderId)}/payments`)) ?? [], order.amount);
+  if (wrong) await reportWrongAmount(db, orderId, order.user_id, order.amount, wrong).catch((e) => console.error("wrong amount email failed", e));
   if (!paid) return result;
   const { data: id, error: saveError } = await db.rpc("record_cashfree_payment", {
     p_order_id: orderId,
