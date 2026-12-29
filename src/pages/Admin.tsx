@@ -10,7 +10,8 @@ import PaymentSettings, { type PaymentDetails } from "@/components/admin/Payment
 import RiderPanel from "@/components/admin/RiderPanel";
 import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 import RiderStatusPill from "@/components/RiderStatusPill";
-import { KycStatusPill } from "@/components/KycStatusPill";
+import CodeInput from "@/components/CodeInput";
+import { kycLabel, KycStatusPill } from "@/components/KycStatusPill";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +30,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -48,6 +50,18 @@ type Overview = {
 
 // Didit's list price for licence, Aadhaar, selfie, face match and device check.
 const DIDIT_CHECK_PRICE = 0.48;
+
+const documents = (r: Rider) => ({ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status] ?? r.documents_status);
+const payment = (r: Rider) =>
+  r.payment_blocked ? "Blocked" : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? "Rent late" : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready";
+
+/** What the riders list can be filtered by. The same words as in its columns. */
+const FILTERS: Record<string, (r: Rider) => string> = {
+  Status: (r) => riderStatus(r).label,
+  "ID check": (r) => kycLabel(r.kyc_status ?? "Not Started"),
+  Documents: documents,
+  Payment: payment,
+};
 
 /** Second login step. Shown only to admins, and the server refuses admin requests without it. */
 function TwoStep({ onDone }: { onDone: () => void }) {
@@ -108,14 +122,7 @@ function TwoStep({ onDone }: { onDone: () => void }) {
           )}
           <div className="space-y-2">
             <Label htmlFor="totp">Code from your authenticator app</Label>
-            <Input
-              id="totp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            />
+            <CodeInput id="totp" value={code} onChange={setCode} />
           </div>
           <Button type="submit" variant="hero">Continue</Button>
         </form>
@@ -131,6 +138,7 @@ export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [gate, setGate] = useState<string>();
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string>();
   const [confirm, setConfirm] = useState<{ text: string; body: Action; done: string }>();
   const userId = user?.id;
@@ -178,11 +186,15 @@ export default function Admin() {
   }
   if (!data) return <p className="p-8 text-sm text-muted-foreground">Loading…</p>;
 
-  const q = search.trim().toLowerCase();
+  // Without spaces, so a phone number is found however it is typed.
+  const plain = (text: string) => text.toLowerCase().replace(/\s/g, "");
+  const q = plain(search);
   const waiting = (r: Rider) => riderStatus(r).color === "orange";
   // Riders waiting for our team come first, and those who have paid before the rest.
   const urgency = (r: Rider) => (waiting(r) ? (r.first_paid || r.payment_claimed ? 2 : 1) : 0);
-  const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) => `${r.login_email} ${r.phone ?? ""}`.toLowerCase().includes(q));
+  const riders = [...data.riders].sort((a, b) => urgency(b) - urgency(a)).filter((r) =>
+    [r.login_email, r.phone ?? "", r.coupon_code ?? ""].some((text) => plain(text).includes(q)) &&
+    Object.entries(filters).every(([name, value]) => FILTERS[name](r) === value));
   const rider = data.riders.find((r) => r.user_id === openId);
   const pay = data.payment_settings;
   const late = data.rents.filter((r) => (r.days_late ?? 0) > 0).length;
@@ -221,13 +233,35 @@ export default function Admin() {
         </TabsList>
 
         <TabsContent value="riders" className="space-y-4">
-          <Input
-            aria-label="Search riders"
-            placeholder="Search by email or phone"
-            className="max-w-sm"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Search riders"
+              placeholder="Search by email, phone or promo code"
+              className="max-w-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {Object.entries(FILTERS).map(([name, read]) => (
+              <Select
+                key={name}
+                value={filters[name] ?? "any"}
+                onValueChange={(value) => setFilters(({ [name]: _, ...rest }) => (value === "any" ? rest : { ...rest, [name]: value }))}
+              >
+                <SelectTrigger className="w-auto gap-2" aria-label={name}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{name}: any</SelectItem>
+                  {/* The chosen one stays listed even when no rider has it any more. */}
+                  {[...new Set([...data.riders.map(read), ...(filters[name] ? [filters[name]] : [])])].sort().map((value) => <SelectItem key={value} value={value}>{name}: {value}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            ))}
+            {(q || Object.keys(filters).length > 0) && (
+              <>
+                <Button variant="ghost" onClick={() => { setSearch(""); setFilters({}); }}>Clear</Button>
+                <span role="status" className="text-sm text-muted-foreground">{riders.length} of {data.riders.length} riders</span>
+              </>
+            )}
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -255,9 +289,11 @@ export default function Admin() {
                     <KycStatusPill status={r.kyc_status ?? "Not Started"} />
                     {r.kyc_status === "Approved" && !r.has_licence && <div className="mt-1 text-xs text-muted-foreground">No licence, low-speed only</div>}
                   </TableCell>
-                  <TableCell>{{ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status]}</TableCell>
+                  <TableCell>{documents(r)}</TableCell>
                   <TableCell>
-                    {r.payment_blocked ? <span className="text-destructive">Blocked</span> : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? <span className="text-destructive">{`${rupees(r.rent_due)} ${dueText(r.days_late!)}`}</span> : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready"}
+                    <span className={["Blocked", "Rent late"].includes(payment(r)) ? "text-destructive" : undefined}>
+                      {payment(r) === "Rent late" ? `${rupees(r.rent_due!)} ${dueText(r.days_late!)}` : payment(r)}
+                    </span>
                     {r.first_month !== null && <div className="text-xs text-muted-foreground">{price(r)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{when(r.last_sign_in_at)}</TableCell>
@@ -274,7 +310,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="coupons">
-          <Coupons coupons={data.coupons} used={used} onChange={load} />
+          <Coupons coupons={data.coupons} used={used} emails={data.riders.map((r) => r.login_email)} onChange={load} />
         </TabsContent>
 
         <TabsContent value="invoices">

@@ -4,10 +4,13 @@ import { cn } from "@/lib/utils";
 export const KYC_LOCKED = ["In Review", "Approved"];
 export { KYC_FAILED };
 
+const kindOf = (status: string) =>
+  status === "Approved" ? "ok" : status === "In Review" ? "review" : KYC_FAILED.includes(status) ? "fail" : "pending";
+export const kycLabel = (status: string) =>
+  ({ ok: "Verified", review: "Under review", fail: "Action needed", pending: "Pending" })[kindOf(status)];
+
 export function KycStatusPill({ status }: { status: string }) {
-  const kind =
-    status === "Approved" ? "ok" : status === "In Review" ? "review" : KYC_FAILED.includes(status) ? "fail" : "pending";
-  const label = { ok: "Verified", review: "Under review", fail: "Action needed", pending: "Pending" }[kind];
+  const kind = kindOf(status);
   return (
     <span
       className={cn(
@@ -18,7 +21,7 @@ export function KycStatusPill({ status }: { status: string }) {
         kind === "pending" && "bg-muted text-muted-foreground",
       )}
     >
-      {label}
+      {kycLabel(status)}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import LanguagePicker from "@/components/LanguagePicker";
+import CodeInput from "@/components/CodeInput";
 import GoogleButton from "@/components/GoogleButton";
 import { useCaptcha } from "@/hooks/useCaptcha";
 import { KYC_LOCKED } from "@/components/KycStatusPill";
@@ -55,7 +56,6 @@ export default function Login() {
   const [cooldown, setCooldown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const { box: captchaBox, getToken } = useCaptcha();
-  const codeRef = useRef<HTMLInputElement>(null);
 
   // Signing in, by password, code or an existing session, ends up here.
   useEffect(() => {
@@ -82,7 +82,6 @@ export default function Login() {
   }, [cooldown]);
 
   useEffect(() => {
-    if (mode === "otp") setTimeout(() => codeRef.current?.focus(), 50);
     setNotice(null);
   }, [mode]);
 
@@ -241,18 +240,7 @@ export default function Login() {
           {mode === "otp" && (
             <div className="space-y-2">
               <Label htmlFor="code">Verification code</Label>
-              <Input
-                id="code"
-                ref={codeRef}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                required
-                placeholder="123456"
-                className="text-center text-lg tracking-[0.4em]"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              />
+              <CodeInput id="code" value={code} onChange={setCode} />
             </div>
           )}
 

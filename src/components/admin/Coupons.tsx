@@ -26,8 +26,8 @@ const TARGETS: Record<Coupon["applies_to"], string> = { rent: "Rent", fee: "Onbo
 // Codes end at midnight in India, whatever the admin's own time zone is.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-/** `used` is how many riders have each code. */
-export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]; used: Record<string, number>; onChange: () => Promise<void> }) {
+/** `used` is how many riders have each code, and `emails` are the riders' login emails. */
+export default function Coupons({ coupons, used, emails, onChange }: { coupons: Coupon[]; used: Record<string, number>; emails: string[]; onChange: () => Promise<void> }) {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const set = (field: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
@@ -110,7 +110,8 @@ export default function Coupons({ coupons, used, onChange }: { coupons: Coupon[]
             </div>
             <div className="space-y-2">
               <Label htmlFor="c-email">Only for this rider's login email (optional)</Label>
-              <Input id="c-email" type="email" value={form.only_email} onChange={(e) => set("only_email")(e.target.value)} />
+              <Input id="c-email" type="email" list="rider-emails" autoComplete="off" value={form.only_email} onChange={(e) => set("only_email")(e.target.value)} />
+              <datalist id="rider-emails">{emails.map((e) => <option key={e} value={e} />)}</datalist>
             </div>
             <div className="space-y-2">
               <Label htmlFor="c-code">Your own code (optional)</Label>

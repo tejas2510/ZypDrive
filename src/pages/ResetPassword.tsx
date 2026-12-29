@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import CodeInput from "@/components/CodeInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,15 +111,7 @@ export default function ResetPassword() {
           {factorId && (
             <div className="space-y-2">
               <Label htmlFor="app-code">Code from your authenticator app</Label>
-              <Input
-                id="app-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              />
+              <CodeInput id="app-code" value={code} onChange={setCode} />
             </div>
           )}
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy || !ready}>
