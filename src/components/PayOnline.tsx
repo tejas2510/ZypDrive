@@ -67,7 +67,6 @@ export default function PayOnline({ amount, onPaid, children }: { amount: number
       <Button variant="hero" size="lg" className="w-full" disabled={busy} onClick={() => void pay()}>
         {busy ? "Opening…" : t("Pay {amount}", { amount: rupees(amount) })}
       </Button>
-      <p className="text-center text-sm text-muted-foreground">Scan a QR code or open any UPI app. Card and net banking work too.</p>
       {problem && <p role="alert" className="text-sm rounded-md bg-destructive/10 p-3">{problem}</p>}
     </div>
   );

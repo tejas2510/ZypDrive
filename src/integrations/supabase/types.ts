@@ -504,6 +504,7 @@ export type Database = {
           upi_id: string | null
         }[]
       }
+      remove_my_coupon: { Args: never; Returns: boolean }
       required_documents: {
         Args: { p_address_differs: boolean; p_plan: string }
         Returns: string[]

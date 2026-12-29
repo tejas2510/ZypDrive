@@ -40,6 +40,8 @@ type Overview = {
   same_person: SamePerson[];
   invoices: InvoiceLine[];
   coupons: Coupon[];
+  /** One line for each rider who has a code or paid with it. Missing for a minute after a release. */
+  coupon_uses?: { code: string }[];
   payment_settings: (PaymentDetails & RentSettings) | null;
   rents: Pick<Rider, "user_id" | "ended_on" | "next_due" | "days_late" | "rent_due" | "monthly" | "reminded_at">[];
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
@@ -200,7 +202,7 @@ export default function Admin() {
   const pay = data.payment_settings;
   const late = data.rents.filter((r) => (r.days_late ?? 0) > 0).length;
   const used: Record<string, number> = {};
-  for (const r of data.riders) if (r.coupon_code) used[r.coupon_code] = (used[r.coupon_code] ?? 0) + 1;
+  for (const { code } of data.coupon_uses ?? []) used[code] = (used[code] ?? 0) + 1;
 
   return (
     <main className="container mx-auto px-4 py-8 space-y-6">

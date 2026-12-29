@@ -127,7 +127,19 @@ BEGIN
   ASSERT NOT public.subscribe_again(), 'not after a rejection';
   UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = b;
   UPDATE public.payments SET created_at = now() - interval '1 hour' WHERE user_id = b;
+  INSERT INTO public.coupons (code, rupees_off, every_month, max_riders) VALUES ('PAIDWITH', 10, false, 1), ('NOTPAID', 10, false, 1);
+  UPDATE public.payments SET coupon_then = 'PAIDWITH' WHERE user_id = b AND NOT is_refund;
+  UPDATE public.rider_payments SET coupon_code = 'PAIDWITH' WHERE user_id = b;
+  ASSERT NOT public.remove_my_coupon(), 'a code they paid with stays';
   ASSERT public.subscribe_again() AND NOT public.subscribe_again(), 'once';
+  ASSERT (SELECT coupon_code IS NULL FROM public.riders WHERE user_id = b), 'the old code does not come along';
+  ASSERT public.use_coupon('PAIDWITH') = 'used_by_you', 'not a second time, also after a refund';
+  ASSERT public.use_coupon('NOTPAID') = 'ok' AND NOT public.delete_coupon('NOTPAID'), 'someone has it';
+  ASSERT public.remove_my_coupon() AND NOT public.remove_my_coupon(), 'taken off again';
+  ASSERT public.delete_coupon('NOTPAID') AND NOT public.delete_coupon('PAIDWITH'), 'only a code nobody used can go';
+  PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  ASSERT public.use_coupon('PAIDWITH') = 'used_up', 'its one use is gone for others too';
+  PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
   ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 AND refunded_total = 0 AND decision IS NULL FROM public.riders WHERE user_id = b), 'starts again from nothing';
   ASSERT (SELECT count(*) > 0 FROM public.my_payments()), 'the old payments stay listed';
   -- the journey: days of what was done, without anything from before starting again
@@ -218,12 +230,12 @@ BEGIN
     BEGIN
       DELETE FROM public.payment_settings;
       INSERT INTO public.payment_settings (only_row, business_name, business_address, gstin) VALUES (true, 'T', 'Udupi', '29ABCDE1234F1Z5');
-      FOR v_case IN SELECT * FROM (VALUES ('BILL500', 7800, 371.43), ('BILL99', 83, 3.96)) q(code, pays, gst) LOOP
+      FOR v_case IN SELECT * FROM (VALUES ('BILL500', 7800, 371.43, 1880), ('BILL99', 83, 3.96, 20)) q(code, pays, gst, fee) LOOP
         UPDATE public.rider_payments SET coupon_code = v_case.code WHERE user_id = b;
         INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, v_case.pays, 'first', 'cash', current_date, 't') RETURNING id INTO v_id;
         ASSERT (SELECT first_paid AND NOT can_pay FROM public.riders WHERE user_id = b), 'the lower bill is fully paid';
         PERFORM public.issue_invoice(v_id);
-        ASSERT (SELECT taxable + 2 * half_gst = v_case.pays AND abs(2 * half_gst - v_case.gst) <= 0.02 FROM public.invoices WHERE payment_id = v_id), 'invoice for the lower bill';
+        ASSERT (SELECT taxable + 2 * half_gst = v_case.pays AND abs(2 * half_gst - v_case.gst) <= 0.02 AND abs(fee_taxable * 1.05 - v_case.fee) <= 0.02 FROM public.invoices WHERE payment_id = v_id), 'invoice for the lower bill';
         DELETE FROM public.invoices WHERE payment_id = v_id;
         DELETE FROM public.payments WHERE id = v_id;
       END LOOP;
@@ -471,6 +483,9 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.has_password()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.subscribe_again()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.my_journey()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.remove_my_coupon()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.delete_coupon(text)', 'EXECUTE')
+    AND NOT has_table_privilege('authenticated', 'public.coupon_riders', 'SELECT')
     AND NOT has_function_privilege('authenticated', 'public.reopen_payment(uuid)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')

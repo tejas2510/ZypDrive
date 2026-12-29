@@ -128,10 +128,11 @@ Deno.serve(async (req) => {
         db.rpc("admin_same_person"),
         db.from("invoices").select("id, number, issued_on, taxable, half_gst, buyer, cancelled_at").order("created_at", { ascending: false }).limit(1000),
         db.rpc("admin_rents"),
+        db.from("coupon_riders").select("code"),
       ]);
       for (const { error } of results) if (error) throw error;
-      const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents] = results.map((r) => r.data);
-      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance, cashfree: cashfreeMode });
+      const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses] = results.map((r) => r.data);
+      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, coupon_uses, didit_balance: await balance, cashfree: cashfreeMode });
     }
 
     if (action === "add_coupon") {
@@ -267,6 +268,14 @@ Deno.serve(async (req) => {
       await log(action, String(coupon), value ? "on" : "off");
       const { error } = await db.from("coupons").update({ active: value }).eq("code", String(coupon));
       if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "delete_coupon") {
+      const { data, error } = await db.rpc("delete_coupon", { p_code: String(coupon) });
+      if (error) throw error;
+      if (!data) return json({ error: "A rider has this code or paid with it, so it can only be turned off." }, 400);
+      await log(action, String(coupon));
       return json({ ok: true });
     }
 

@@ -26,10 +26,11 @@ const TARGETS: Record<Coupon["applies_to"], string> = { rent: "Rent", fee: "Onbo
 // Codes end at midnight in India, whatever the admin's own time zone is.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-/** `used` is how many riders have each code, and `emails` are the riders' login emails. */
+/** `used` is how many riders have each code or paid with it, and `emails` are the riders' login emails. */
 export default function Coupons({ coupons, used, emails, onChange }: { coupons: Coupon[]; used: Record<string, number>; emails: string[]; onChange: () => Promise<void> }) {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<string>();
   const set = (field: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
   // The same limits as the server: the onboarding fee is ₹2,000, and nobody can pay nothing at all.
@@ -128,7 +129,7 @@ export default function Coupons({ coupons, used, emails, onChange }: { coupons: 
       {coupons.length === 0 ? <p className="text-sm text-muted-foreground">No codes yet.</p> : (
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Code</TableHead><TableHead>Discount</TableHead><TableHead>Who</TableHead><TableHead>Used</TableHead><TableHead>Last day</TableHead><TableHead>On</TableHead></TableRow>
+            <TableRow><TableHead>Code</TableHead><TableHead>Discount</TableHead><TableHead>Who</TableHead><TableHead>Used</TableHead><TableHead>Last day</TableHead><TableHead>On</TableHead><TableHead><span className="sr-only">Delete</span></TableHead></TableRow>
           </TableHeader>
           <TableBody>
             {coupons.map((c) => (
@@ -162,6 +163,28 @@ export default function Coupons({ coupons, used, emails, onChange }: { coupons: 
                       })
                     }
                   />
+                </TableCell>
+                <TableCell>
+                  {/* A used code stays, because payments point to it. It can only be turned off. */}
+                  {!used[c.code] && (
+                    <Button
+                      variant={deleting === c.code ? "destructive" : "ghost"}
+                      size="sm"
+                      aria-label={deleting === c.code ? `Yes, delete ${c.code}` : `Delete ${c.code}`}
+                      disabled={busy}
+                      onBlur={() => setDeleting(undefined)}
+                      onClick={() => {
+                        if (deleting !== c.code) return setDeleting(c.code);
+                        setDeleting(undefined);
+                        void run(async () => {
+                          await call({ action: "delete_coupon", coupon: c.code });
+                          return `${c.code} is deleted`;
+                        });
+                      }}
+                    >
+                      {deleting === c.code ? "Yes, delete" : "Delete"}
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

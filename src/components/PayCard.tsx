@@ -14,6 +14,7 @@ import { rupees } from "@/lib/payments";
 const COUPON_PROBLEM: Record<string, string> = {
   invalid: "That code doesn't work. Please check it and try again.",
   used_up: "That code has already been used.",
+  used_by_you: "You have already used this code.",
 };
 
 function Row({ label, note, amount }: { label: string; note?: string; amount: string }) {
@@ -57,6 +58,16 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
     setProblem(null);
     setCode("");
     toast({ title: "Code added" });
+    onChange();
+  }
+
+  async function removeCode() {
+    setBusy(true);
+    const { data, error } = await supabase.rpc("remove_my_coupon");
+    setBusy(false);
+    if (error || !data) return setProblem("Something went wrong. Please try again in a minute.");
+    setProblem(null);
+    toast({ title: "Code removed" });
     onChange();
   }
 
@@ -105,7 +116,10 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           </div>
           {p.coupon_code && (
             <p className="text-sm text-muted-foreground">
-              {t("{code} is added.", { code: p.coupon_code })}
+              {t("{code} is added.", { code: p.coupon_code })}{" "}
+              {p.paid_total === 0 && (
+                <button type="button" className="font-medium text-primary hover:underline" disabled={busy} onClick={() => void removeCode()}>Remove</button>
+              )}
             </p>
           )}
           {problem && <p role="alert" className="text-sm rounded-md bg-destructive/10 p-3">{problem}</p>}
