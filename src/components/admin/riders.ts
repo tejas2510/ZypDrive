@@ -19,7 +19,9 @@ export type Rider = {
   rent_due?: number;
   monthly?: number;
   reminded_at?: string | null;
+  /** What we still hold, after refunds. */
   paid_total: number;
+  refunded_total: number;
   payment_blocked: boolean;
   decision: string | null;
   decision_reason: string | null;

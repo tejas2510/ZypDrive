@@ -121,7 +121,16 @@ BEGIN
   INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, settles, recorded_by) VALUES (b, 1, 'first', 'cash', current_date, true, 't');
   ASSERT (SELECT first_paid FROM public.riders WHERE user_id = b), 'team accepted less';
   INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 7501, true, 'first', 'bank', current_date, 't');
-  ASSERT (SELECT NOT first_paid AND paid_total = 0 FROM public.riders WHERE user_id = b), 'refunded in full';
+  ASSERT (SELECT first_paid AND NOT can_pay AND paid_total = 0 AND refunded_total = 7501 FROM public.riders WHERE user_id = b), 'refunded in full: closed, and nothing to pay';
+  PERFORM set_config('request.jwt.sub', b::text, true), set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+  INSERT INTO public.rider_payments (user_id, decision) VALUES (b, 'rejected') ON CONFLICT (user_id) DO UPDATE SET decision = 'rejected';
+  ASSERT NOT public.subscribe_again(), 'not after a rejection';
+  UPDATE public.rider_payments SET decision = 'approved' WHERE user_id = b;
+  UPDATE public.payments SET created_at = now() - interval '1 hour' WHERE user_id = b;
+  ASSERT public.subscribe_again() AND NOT public.subscribe_again(), 'once';
+  ASSERT (SELECT can_pay AND NOT first_paid AND paid_total = 0 AND refunded_total = 0 AND decision IS NULL FROM public.riders WHERE user_id = b), 'starts again from nothing';
+  ASSERT (SELECT count(*) > 0 FROM public.my_payments()), 'the old payments stay listed';
+  PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
   BEGIN
     INSERT INTO public.payments (user_id, amount, purpose, method, reference, paid_on, recorded_by) VALUES (a, 5, 'rent', 'upi', 'REF1', current_date, 't');
     RAISE EXCEPTION 'the same transfer was counted twice';
@@ -309,6 +318,16 @@ BEGIN
     ASSERT (SELECT (next_due, rent_due) = (t.next_due, 6000) FROM public.rents WHERE user_id = b), 'a price change keeps paid months paid';
     UPDATE public.payment_settings SET gst_on = true;
 
+    -- refunds: never a new bill for a month that has started, but a month paid by mistake is given back
+    INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 6300, true, 'rent', 'cash', v_today, 't') RETURNING id INTO x;
+    ASSERT (SELECT (next_due, days_late < 0) = (t.next_due, true) FROM public.rents WHERE user_id = b), 'a refunded month stays paid';
+    UPDATE public.payments SET removed_at = now() WHERE id = x;
+    INSERT INTO public.payments (user_id, amount, purpose, method, paid_on, recorded_by) VALUES (b, 6301, 'rent', 'cash', v_today, 't');
+    ASSERT (SELECT next_due > t.next_due FROM public.rents WHERE user_id = b), 'paid a month ahead';
+    INSERT INTO public.payments (user_id, amount, is_refund, purpose, method, paid_on, recorded_by) VALUES (b, 6301, true, 'rent', 'cash', v_today, 't');
+    ASSERT (SELECT next_due = t.next_due FROM public.rents WHERE user_id = b), 'and that month given back';
+    UPDATE public.payments SET removed_at = now() WHERE user_id = b AND amount = 6301;
+
     -- switched off, on hold, returned
     UPDATE public.rider_payments SET started_on = v_start - 60 WHERE user_id = b;
     ASSERT EXISTS (SELECT 1 FROM public.rent_reminders_due() WHERE user_id = b), 'late again';
@@ -431,6 +450,8 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.my_progress()', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.use_coupon(text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.has_password()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.subscribe_again()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.reopen_payment(uuid)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.coupons', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.rider_files', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.payments', 'SELECT')

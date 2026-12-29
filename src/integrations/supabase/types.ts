@@ -462,6 +462,7 @@ export type Database = {
           fee: number | null
           fee_off: number | null
           bill_off: number
+          refunded_total: number
           first_due: number | null
           first_gst: number | null
           first_month: number | null
@@ -495,6 +496,7 @@ export type Database = {
         Args: { p_address_differs: boolean; p_plan: string }
         Returns: string[]
       }
+      subscribe_again: { Args: never; Returns: boolean }
       use_coupon: {
         Args: { p_code: string }
         Returns: string

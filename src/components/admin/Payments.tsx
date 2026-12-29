@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, noInvoice } from "@/components/admin/api";
 import ClaimBox, { type Claim } from "@/components/admin/ClaimBox";
-import { day, METHODS, PURPOSES, rupees, savePdf, type Payment } from "@/lib/payments";
+import { day, METHODS, PURPOSES, rupees, savePdf, today, type Payment } from "@/lib/payments";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Line = Payment & { settles: boolean; recorded_by: string; removed_at: string | null };
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const EMPTY = { kind: "received", amount: "", purpose: "first", method: "upi", reference: "", settles: false, email_rider: true };
 
 const problem = (e: unknown) =>

@@ -18,6 +18,19 @@ export const rupees = (n: number | null) =>
   `₹${(n ?? 0).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n ?? 0) ? 0 : 2 })}`;
 export const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(), { dateStyle: "medium" });
 
+export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** The latest day a refund should arrive. Cashfree says 5 working days for UPI, and up to 10 for cards and net banking. */
+export function arrivesBy(p: Pick<Payment, "method" | "paid_on">): string | null {
+  if (p.method === "cash") return null;
+  const date = new Date(`${p.paid_on}T00:00:00Z`);
+  for (let left = p.method === "online" ? 10 : 5; left > 0; ) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    if (date.getUTCDay() % 6 !== 0) left--;
+  }
+  return date.toISOString().slice(0, 10);
+}
+
 /** Saves a PDF the server sent as base64. */
 export function savePdf({ name, pdf }: { name: string; pdf: string }) {
   const bytes = Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0));

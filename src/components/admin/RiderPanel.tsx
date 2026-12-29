@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { dueText, rupees } from "@/lib/payments";
+import { isRefunded } from "@/lib/riderSteps";
 import { cn } from "@/lib/utils";
 import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 
@@ -77,8 +78,10 @@ function checklist(r: Rider): Item[] {
   items.push({
     title: "First payment",
     tab: "payments",
-    ...(r.first_paid
-      ? { state: "ok" as const, note: `${rupees(r.paid_total)} received` }
+    ...(isRefunded(r)
+      ? { state: "bad" as const, note: `${rupees(r.refunded_total)} refunded in full. Nothing is owed` }
+      : r.first_paid
+      ? { state: "ok" as const, note: `${rupees(r.paid_total + r.refunded_total)} received${r.refunded_total ? `, ${rupees(r.refunded_total)} refunded` : ""}` }
       : r.payment_claimed
         ? { state: "you" as const, note: "The rider says they paid. Check your bank" }
         : r.payment_blocked
@@ -264,9 +267,9 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
             {rider.decision === "rejected" ? (
               <p className="whitespace-pre-wrap break-words text-muted-foreground">
                 Reason given: {rider.decision_reason}.{" "}
-                {rider.paid_total > 0 ? `Refund them ${rupees(rider.paid_total)}, then record it under Payments. A refund made in Cashfree records itself.` : "Nothing to refund."}
+                {rider.paid_total > 0 ? `Refund them ${rupees(rider.paid_total)}, then record it under Payments. A refund made in Cashfree records itself.` : rider.refunded_total > 0 ? `You refunded them ${rupees(rider.refunded_total)}.` : "Nothing to refund."}
               </p>
-            ) : !complete && rider.decision !== "approved" && (
+            ) : !complete && !isRefunded(rider) && rider.decision !== "approved" && (
               <p className="text-muted-foreground">You can approve once everything above is green.</p>
             )}
             {rider.verified_in_person ? (
@@ -296,7 +299,26 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                 I verified them in person
               </Button>
             )}
-            {rider.decision === "approved" && <Delivery key={rider.started_on} rider={rider} run={run} load={load} />}
+            {isRefunded(rider) && (
+              <div className="space-y-2">
+                <p className="text-muted-foreground">
+                  They got everything back, so this subscription is closed. {rider.decision === "rejected" ? "They cannot subscribe again unless you let them." : "They can subscribe again from their profile, or you can open it for them."}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    ask({
+                      text: `Let ${rider.login_email} pay again? Your last decision is cleared, and their profile asks for the first payment. Old payments and invoices stay listed.`,
+                      body: { action: "reopen_payment", user_id: rider.user_id },
+                      done: "They can pay again",
+                    })
+                  }
+                >
+                  Let them pay again
+                </Button>
+              </div>
+            )}
+            {rider.decision === "approved" && !isRefunded(rider) && <Delivery key={rider.started_on} rider={rider} run={run} load={load} />}
             {refusing ? (
               <form
                 className="space-y-2"

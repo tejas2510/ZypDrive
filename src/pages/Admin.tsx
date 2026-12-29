@@ -25,6 +25,7 @@ import {
 import Rents, { type RentSettings } from "@/components/admin/Rents";
 import { dueText, rupees } from "@/lib/payments";
 import { riderStatus } from "@/lib/riderStatus";
+import { isRefunded } from "@/lib/riderSteps";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -53,7 +54,7 @@ const DIDIT_CHECK_PRICE = 0.48;
 
 const documents = (r: Rider) => ({ missing: "Not uploaded", pending: "To check", rejected: "Rejected", approved: "Approved" }[r.documents_status] ?? r.documents_status);
 const payment = (r: Rider) =>
-  r.payment_blocked ? "Blocked" : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? "Rent late" : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready";
+  r.payment_blocked ? "Blocked" : r.payment_claimed ? "Confirm payment" : r.rent_due && (r.days_late ?? 0) > 0 ? "Rent late" : isRefunded(r) ? "Refunded" : r.first_paid ? "Paid" : r.can_pay ? "Ready to pay" : "Not ready";
 
 /** What the riders list can be filtered by. The same words as in its columns. */
 const FILTERS: Record<string, (r: Rider) => string> = {

@@ -14,9 +14,10 @@ import InvoicesCard from "@/components/InvoicesCard";
 import PaidCelebration from "@/components/PaidCelebration";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
+import RefundCard from "@/components/RefundCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
-import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
+import { currentStep, isRefunded, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
@@ -172,20 +173,23 @@ export default function Profile() {
           <Notice title="We couldn't approve your application">
             {progress.decision_reason && <p className="whitespace-pre-wrap break-words">{progress.decision_reason}</p>}
             <p className="text-muted-foreground">
-              If you have paid, we will refund you in full. Questions? Email{" "}
+              {isRefunded(progress) ? "Questions? Email" : "If you have paid, we will refund you in full. Questions? Email"}{" "}
               <a className="text-primary hover:underline" href="mailto:contact@zypdrive.com">contact@zypdrive.com</a>.
             </p>
           </Notice>
+        )}
+        {progress && (step === "refunded" || (step === "rejected" && isRefunded(progress))) && (
+          <RefundCard amount={progress.refunded_total} onAgain={step === "refunded" ? loadProgress : undefined} />
         )}
         {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
         {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} />}
 
         {/* The keys load both lists again after a payment. */}
-        {user && <PaymentsCard key={`payments-${progress?.paid_total}`} />}
+        {user && <PaymentsCard key={`payments-${progress?.paid_total}-${progress?.refunded_total}`} />}
         {user && <InvoicesCard key={`invoices-${progress?.paid_total}`} />}
         {user && <HandoverCard />}
 
-        {user && step && ["kyc-wait", "pay", "check", "done"].includes(step) && (
+        {user && step && ["kyc-wait", "pay", "check", "done", "refunded"].includes(step) && (
           <Fold title="My details and documents">
             <DocumentsCard userId={user.id} onChange={loadProgress} heading={false} settled={progress?.documents_status === "approved"} />
           </Fold>

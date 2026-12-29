@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
-import { day, METHODS, PURPOSES, rupees, type Payment } from "@/lib/payments";
+import { arrivesBy, day, METHODS, PURPOSES, rupees, today, type Payment } from "@/lib/payments";
 
 /** A rider's own payments. Shows nothing until there is one. */
 export default function PaymentsCard() {
@@ -16,6 +16,11 @@ export default function PaymentsCard() {
   }, []);
 
   if (payments.length === 0) return null;
+  /** When a refund should arrive, until that day has passed. */
+  const coming = (p: Payment) => {
+    const by = p.is_refund ? arrivesBy(p) : null;
+    return by && by >= today() ? by : null;
+  };
 
   return (
     <Card className="mt-6 p-5 md:p-6 space-y-4">
@@ -27,6 +32,7 @@ export default function PaymentsCard() {
             <div className="break-all text-sm text-muted-foreground">
               {[t(PURPOSES[p.purpose]), t(METHODS[p.method]), p.reference, day(p.paid_on)].filter(Boolean).join(" · ")}
             </div>
+            {coming(p) && <div className="text-sm">{t("In your account by {date}", { date: day(coming(p)!) })}</div>}
           </li>
         ))}
       </ul>

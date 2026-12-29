@@ -1,3 +1,5 @@
+import { isRefunded } from "@/lib/riderSteps";
+
 export type RiderState = {
   kyc_status: string | null;
   /** Empty until they fill in their details. */
@@ -6,6 +8,7 @@ export type RiderState = {
   decision: string | null;
   payment_blocked: boolean;
   first_paid?: boolean;
+  paid_total: number;
   payment_claimed?: boolean;
   started_on?: string | null;
   ended_on?: string | null;
@@ -19,6 +22,7 @@ const HANDED_IN = ["pending", "approved"];
 
 /** One status for the whole application. Only a person on our team can turn it green. */
 export function riderStatus(r: RiderState): RiderStatus {
+  if (r.decision !== "rejected" && isRefunded(r)) return { color: "yellow", label: "Refunded" };
   if (r.decision === "approved") {
     if (r.payment_claimed) return { color: "orange", label: "Paid, waiting for our check" };
     if (r.rent_due && (r.days_late ?? 0) > 0) return { color: "red", label: "Rent late" };

@@ -614,6 +614,14 @@ Deno.serve(async (req) => {
         if (removeError) throw removeError;
         return json({ ok: true });
       }
+      // After a full refund. Clears the last decision, so the rider goes through payment and our check again.
+      case "reopen_payment": {
+        await log(action, rider.email);
+        const { data, error } = await db.rpc("reopen_payment", { p_user_id: rider.id });
+        if (error) throw error;
+        if (!data) return json({ error: "This rider has not been refunded in full, or has had a scooter." }, 400);
+        return json({ ok: true });
+      }
       case "set_decision": {
         const why = String(reason ?? "").trim();
         if (!DECISION_EMAILS[value] || (value === "rejected" && !why) || why.length > 2000) return json({ error: "bad_request" }, 400);
