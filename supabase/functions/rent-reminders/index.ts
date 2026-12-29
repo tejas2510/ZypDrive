@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { openOrders, settleOrder } from "../_shared/cashfree.ts";
 import { rentEmail, sendEmail, teamRentEmail, TEAM_EMAIL } from "../_shared/email.ts";
 
 type Due = { user_id: string; login_email: string; rent_due: number; next_due: string; days_late: number; step: number };
@@ -14,6 +15,11 @@ Deno.serve(async (req) => {
 
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, key);
+    // First pick up any online payment we were not told about, so nobody who has paid is reminded.
+    for (const o of await openOrders(db)) {
+      await settleOrder(db, o.order_id).catch((e) => console.error("order check failed", o.order_id, e));
+    }
+
     const { data, error } = await db.rpc("rent_reminders_due");
     if (error) throw error;
 

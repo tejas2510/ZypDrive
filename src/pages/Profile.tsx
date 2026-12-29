@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
 import Navbar from "@/components/landing/Navbar";
@@ -15,6 +15,7 @@ import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
+import { toast } from "@/hooks/use-toast";
 import { currentStep, stepPosition, type Progress } from "@/lib/riderSteps";
 import { day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,9 @@ export default function Profile() {
   const navigate = useNavigate();
   const [reason, setReason] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>();
+  const [params, setParams] = useSearchParams();
+  const orderId = params.get("order_id");
+  const [payResult, setPayResult] = useState<string>();
 
   useEffect(() => {
     if (!loading && !user) navigate("/login?next=/profile", { replace: true });
@@ -70,8 +74,22 @@ export default function Profile() {
   }, []);
 
   useEffect(() => {
-    if (user) void loadProgress();
-  }, [user, loadProgress]);
+    if (user && !orderId) void loadProgress();
+  }, [user, orderId, loadProgress]);
+
+  // Back from Cashfree's page. Ask our server what happened before showing anything.
+  useEffect(() => {
+    if (!user || !orderId) return;
+    supabase.functions
+      .invoke<{ result: string }>("cashfree", { body: { action: "check", order_id: orderId } })
+      .then(({ data, error }) => {
+        if (error) console.error("payment check failed", error);
+        if (data?.result === "paid") toast({ title: "Payment received. Thank you!" });
+        // Without an answer they may have paid, so never tell them to pay again.
+        setPayResult(data?.result ?? "pending");
+        setParams({}, { replace: true });
+      });
+  }, [user, orderId, setParams]);
 
   const step = progress && currentStep(progress);
   const position = progress && stepPosition(progress);
@@ -97,6 +115,17 @@ export default function Profile() {
           </div>
         )}
 
+        {orderId && <Notice title="We're checking your payment"><p className="text-muted-foreground">Please wait. Don't close this page.</p></Notice>}
+        {payResult === "pending" && (
+          <Notice title="We're waiting for your bank">
+            <p className="text-muted-foreground">If money left your account, don't pay again. We'll email you a receipt when it reaches us.</p>
+          </Notice>
+        )}
+        {payResult === "unpaid" && (
+          <Notice title="Your payment did not go through">
+            <p className="text-muted-foreground">You can try again below. If money left your account, your bank will send it back.</p>
+          </Notice>
+        )}
         {step === "kyc" && (
           <Notice title={kycFailed ? "Let's try your ID check again" : "Check your ID"}>
             {kycFailed && (
@@ -148,8 +177,9 @@ export default function Profile() {
         {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
         {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} />}
 
-        {user && <PaymentsCard />}
-        {user && <InvoicesCard />}
+        {/* The keys load both lists again after a payment. */}
+        {user && <PaymentsCard key={`payments-${progress?.paid_total}`} />}
+        {user && <InvoicesCard key={`invoices-${progress?.paid_total}`} />}
         {user && <HandoverCard />}
 
         {user && step && ["kyc-wait", "pay", "check", "done"].includes(step) && (

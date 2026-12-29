@@ -2,6 +2,7 @@ import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import HowToPay, { type PayDetails } from "@/components/HowToPay";
+import PayOnline from "@/components/PayOnline";
 import { Card } from "@/components/ui/card";
 import { day, dueText, rupees } from "@/lib/payments";
 import type { Progress } from "@/lib/riderSteps";
@@ -55,9 +56,13 @@ export default function RentCard({ progress: p, onChange }: { progress: Progress
         <p className="text-sm text-muted-foreground">{t("Nothing to do now. You can pay here from {n} days before, and we'll remind you by email.", { n: OPENS })}</p>
       ) : p.payment_blocked ? (
         <p>Payment is on hold. Please contact us.</p>
-      ) : details === null ? (
-        <p className="rounded-md bg-primary/10 p-3 font-medium">Our team will call you to take the payment.</p>
-      ) : details && <HowToPay details={details} amount={p.rent_due} onSent={onChange} />}
+      ) : details !== undefined && (
+        <PayOnline amount={p.rent_due} onPaid={onChange}>
+          {details ? <HowToPay details={details} amount={p.rent_due} onSent={onChange} /> : (
+            <p className="rounded-md bg-primary/10 p-3 font-medium">Our team will call you to take the payment.</p>
+          )}
+        </PayOnline>
+      )}
     </Card>
   );
 }

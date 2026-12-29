@@ -21,8 +21,18 @@ const FIELDS: { key: Field; label: string; example: string }[] = [
   { key: "bank_name", label: "Bank and branch", example: "Bank name, branch" },
 ];
 
-/** Where riders send money until online payment is built. */
-export default function PaymentSettings({ details, onChange }: { details: PaymentDetails | null; onChange: () => Promise<void> }) {
+const CASHFREE = {
+  off: "Off. Our server does not have your Cashfree keys yet, so riders pay by QR or bank transfer.",
+  test: "Test keys. No real money moves, and only your team's accounts can see the button. Riders pay by QR or bank transfer.",
+  live: "On. Riders pay by UPI, card or net banking, and do not see your QR code or bank details. Payments are recorded by themselves, and the rider gets a receipt. To refund one, do it in the Cashfree dashboard, then record it on the rider.",
+};
+
+/** Online payment, and where riders send money while it is off. */
+export default function PaymentSettings({ details, cashfree, onChange }: {
+  details: PaymentDetails | null;
+  cashfree: keyof typeof CASHFREE;
+  onChange: () => Promise<void>;
+}) {
   const [form, setForm] = useState<Partial<PaymentDetails>>(details ?? {});
   const [busy, setBusy] = useState(false);
 
@@ -80,12 +90,16 @@ export default function PaymentSettings({ details, onChange }: { details: Paymen
           Riders who have already paid are not affected. Only collect GST if the business has a GST number.
         </p>
       </Card>
+      <Card className="space-y-2 p-5">
+        <h2 className="font-heading text-xl">Online payment with Cashfree</h2>
+        <p className="text-sm text-muted-foreground">{CASHFREE[cashfree]}</p>
+      </Card>
       <Card className="p-5">
         <form className="space-y-4" onSubmit={save}>
           <div>
             <h2 className="font-heading text-xl">Where riders pay you</h2>
             <p className="text-sm text-muted-foreground">
-              Only riders who are ready to pay see this. The QR code is made from your UPI ID, with the amount filled in.
+              Used only while online payment is off. Only riders who are ready to pay see this. The QR code is made from your UPI ID, with the amount filled in.
               Fill in UPI, a bank account, or both. With nothing here, riders are told your team will contact them.
             </p>
           </div>

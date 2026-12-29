@@ -13,6 +13,7 @@ import {
   SITE,
   TEAM_EMAIL,
 } from "../_shared/email.ts";
+import { cashfreeMode } from "../_shared/cashfree.ts";
 import { HANDOVER_BUCKET, handoverPhotos } from "../_shared/handover.ts";
 import { maskAadhaar } from "../_shared/mask-aadhaar.ts";
 import { findInvoice, type InvoiceFile, issueInvoice } from "../_shared/invoice.ts";
@@ -130,7 +131,7 @@ Deno.serve(async (req) => {
       ]);
       for (const { error } of results) if (error) throw error;
       const [riders, messages, logLines, coupons, payment_settings, same_person, invoices, rents] = results.map((r) => r.data);
-      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance });
+      return json({ riders, messages, log: logLines, coupons, payment_settings, same_person, invoices, rents, didit_balance: await balance, cashfree: cashfreeMode });
     }
 
     if (action === "add_coupon") {
@@ -536,7 +537,7 @@ Deno.serve(async (req) => {
           return json({ error: "Please check the date. It cannot be in the future." }, 400);
         }
         if (reference && reference.length > 60) return json({ error: "That reference number is too long." }, 400);
-        if (!["first", "rent", "other"].includes(p.purpose) || !["upi", "bank", "cash"].includes(p.method)) {
+        if (!["first", "rent", "other"].includes(p.purpose) || !["upi", "bank", "cash", "online"].includes(p.method)) {
           return json({ error: "bad_request" }, 400);
         }
         const used = "That reference number is already recorded, here or for another rider.";

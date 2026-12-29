@@ -61,6 +61,7 @@ const sections = [
         <p>We do not sell your information. These companies handle it for us:</p>
         <ul className={LIST}>
           <li>Didit, which runs the online ID check and holds the photos and video from it</li>
+          <li>Cashfree Payments, which takes your payment when you pay online. We give it your email address and phone number</li>
           <li>Oracle Cloud, which hosts our database and your files in Mumbai</li>
           <li>Vercel, which hosts this website</li>
           <li>Google, which supplies its fonts, and signs you in if you choose "Continue with Google"</li>

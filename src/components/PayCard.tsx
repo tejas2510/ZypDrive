@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Progress } from "@/lib/riderSteps";
 import { toast } from "@/hooks/use-toast";
 import HowToPay, { type PayDetails } from "@/components/HowToPay";
+import PayOnline from "@/components/PayOnline";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -114,9 +115,13 @@ export default function PayCard({ progress: p, onChange }: { progress: Progress;
           <span className="font-semibold">We couldn't find your payment: </span>{p.claim_problem}
         </p>
       )}
-      {p.payment_blocked ? <p>Payment is on hold. Please contact us.</p> : details === null ? (
-        <p className="rounded-md bg-primary/10 p-3 font-medium">Nothing to do now. Our team will call you to take the payment.</p>
-      ) : details && <HowToPay details={details} amount={due} onSent={onChange} />}
+      {p.payment_blocked ? <p>Payment is on hold. Please contact us.</p> : details !== undefined && (
+        <PayOnline amount={due} onPaid={onChange}>
+          {details ? <HowToPay details={details} amount={due} onSent={onChange} /> : (
+            <p className="rounded-md bg-primary/10 p-3 font-medium">Nothing to do now. Our team will call you to take the payment.</p>
+          )}
+        </PayOnline>
+      )}
       <p className="text-sm text-muted-foreground">
         If we can't approve you, you get everything back. If you return the scooter undamaged within 7 days, you get your rent back, but not the onboarding fee.
       </p>

@@ -51,7 +51,7 @@ services:
       SUPABASE_URL: https://api.zypdrive.com
       SEND_EMAIL_HOOK_SECRET: ${SEND_EMAIL_HOOK_SECRET}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
-    # RESEND_API_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET. Never in git.
+    # RESEND_API_KEY, the DIDIT_ keys and the CASHFREE_ keys. Never in git.
     env_file:
       - path: ./secrets.env
         required: false

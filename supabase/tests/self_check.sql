@@ -317,6 +317,33 @@ BEGIN
     DELETE FROM public.payment_settings;
   END;
 
+  -- online payment: the amount comes from what is owed, and each order counts once however often Cashfree tells us
+  DECLARE
+    c uuid := gen_random_uuid();
+    v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+    v_pay uuid;
+  BEGIN
+    INSERT INTO auth.users (id, email) VALUES (c, 'c@test.invalid');
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rider_due(c)), 'nothing to pay before the steps are done';
+    INSERT INTO public.rider_details (user_id, plan, phone, emergency_name, emergency_phone) VALUES (c, 'corporate', '0000000', 'Test', '0000000');
+    INSERT INTO public.rider_payments (user_id, verified_in_person) VALUES (c, true);
+    ASSERT (SELECT purpose = 'first' AND amount = 8300 FROM public.rider_due(c)), 'first payment';
+    UPDATE public.rider_payments SET blocked = true WHERE user_id = c;
+    ASSERT NOT EXISTS (SELECT 1 FROM public.rider_due(c)), 'on hold';
+    UPDATE public.rider_payments SET blocked = false WHERE user_id = c;
+    INSERT INTO public.cashfree_orders (order_id, user_id, amount, purpose, is_test) VALUES ('zyp_1', c, 8300, 'first', false), ('zyp_2', c, 6300, 'rent', true);
+    v_pay := public.record_cashfree_payment('zyp_1', 'upi', 'CF1', v_today);
+    ASSERT (SELECT amount = 8300 AND purpose = 'first' AND recorded_by = 'Cashfree' FROM public.payments WHERE id = v_pay), 'recorded';
+    ASSERT public.record_cashfree_payment('zyp_1', 'upi', 'CF1', v_today) IS NULL
+      AND public.record_cashfree_payment('zyp_none', 'upi', 'CF9', v_today) IS NULL
+      AND (SELECT count(*) = 1 FROM public.payments WHERE user_id = c), 'told twice, or about an order that is not ours';
+    ASSERT (SELECT first_paid AND paid_total = 8300 FROM public.riders WHERE user_id = c) AND NOT EXISTS (SELECT 1 FROM public.rider_due(c)), 'first payment done';
+    UPDATE public.rider_payments SET decision = 'approved', started_on = v_today WHERE user_id = c;
+    ASSERT (SELECT purpose = 'rent' AND amount = 6300 FROM public.rider_due(c)), 'then rent';
+    ASSERT public.record_cashfree_payment('zyp_2', 'online', 'CF1', v_today) IS NULL, 'a payment already typed in by hand is not counted again';
+    ASSERT (SELECT paid_at IS NOT NULL FROM public.cashfree_orders WHERE order_id = 'zyp_2'), 'and its order is closed';
+  END;
+
   -- deleting an account: a has nothing left but one payment line, b has payments
   ASSERT NOT public.can_delete_account(b), 'money was involved';
   ASSERT NOT public.can_delete_account(a), 'one payment is enough to keep the record';
@@ -386,6 +413,10 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.confirm_claim(uuid, uuid, int, text)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.payment_settings', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.payment_claims', 'INSERT')
+    AND NOT has_table_privilege('authenticated', 'public.cashfree_orders', 'SELECT')
+    AND NOT has_table_privilege('service_role', 'public.cashfree_orders', 'UPDATE')
+    AND NOT has_function_privilege('authenticated', 'public.rider_due(uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.record_cashfree_payment(text, text, text, date)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE'), 'grants';
 END $$;
 ROLLBACK;

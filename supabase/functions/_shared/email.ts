@@ -213,7 +213,7 @@ export function decisionEmail(value: string, reason: string | null, items: [stri
 }
 
 const PAYMENT_NAMES: Record<string, string> = { first: "First month and onboarding fee", rent: "Monthly rent", other: "Other" };
-const METHOD_NAMES: Record<string, string> = { upi: "UPI", bank: "Bank transfer", cash: "Cash" };
+const METHOD_NAMES: Record<string, string> = { upi: "UPI", bank: "Bank transfer", cash: "Cash", online: "Card or net banking" };
 
 export type PaymentLine = {
   amount: number;
@@ -260,7 +260,7 @@ export function rentEmail(amount: number, dueOn: string, daysLate: number): { su
       ? "Your Zypdrive rent is due today"
       : `Your Zypdrive rent is due in ${days(-daysLate)}`;
   const intro = daysLate > 0 ? "We have not received your scooter rent yet. Please pay it now." : "It's time to pay your scooter rent for the next month.";
-  const paid = "Already paid? Open your profile and send us the payment ID, or reply to this email.";
+  const paid = "Already paid? Reply to this email with the payment ID.";
   return {
     subject,
     text: `${subject}.\n\n${intro}\n\nAmount: ${rupees(amount)}\nDue on: ${shortDay(dueOn)}\n\nPay here: ${SITE}/profile\n\n${paid}`,
@@ -323,6 +323,23 @@ export function claimEmail(loginEmail: string, amount: number, method: string, r
         ["Amount", `₹${amount.toLocaleString("en-IN")}`],
         ["Paid by", METHOD_NAMES[method]],
         ["Payment ID", reference],
+      ]) +
+      button(`${SITE}/admin`, "Open admin"),
+    "Internal alert for the Zypdrive team.",
+  );
+}
+
+/** Tells the team a rider has made their first payment online and is waiting to be approved. */
+export function paidOnlineEmail(loginEmail: string, p: PaymentLine): string {
+  return layout(
+    `They paid ₹${p.amount.toLocaleString("en-IN")} and are waiting for you.`,
+    "A rider paid online",
+    paragraph("Cashfree has confirmed this payment, so there is nothing to look for in your bank. Check the rider's details, then approve or reject them.") +
+      facts([
+        ["Login email", loginEmail],
+        ["Amount", `₹${p.amount.toLocaleString("en-IN")}`],
+        ["Paid by", METHOD_NAMES[p.method]],
+        ["Cashfree payment ID", p.reference ?? ""],
       ]) +
       button(`${SITE}/admin`, "Open admin"),
     "Internal alert for the Zypdrive team.",

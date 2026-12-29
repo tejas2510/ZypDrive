@@ -42,6 +42,7 @@ type Overview = {
   messages: { id: string; name: string; email: string; phone: string | null; message: string; created_at: string }[];
   /** US dollars left for ID checks. Missing or null when Didit could not be reached. */
   didit_balance?: number | null;
+  cashfree: "off" | "test" | "live";
   log: { id: number; admin_email: string; action: string; target: string | null; value: string | null; created_at: string }[];
 };
 
@@ -281,7 +282,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="pay">
-          <PaymentSettings details={data.payment_settings} onChange={load} />
+          <PaymentSettings details={data.payment_settings} cashfree={data.cashfree} onChange={load} />
         </TabsContent>
 
         <TabsContent value="messages" className="space-y-3">
