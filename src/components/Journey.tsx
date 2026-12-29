@@ -2,9 +2,10 @@ import { locale, t } from "@/i18n";
 import { useEffect, useState } from "react";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
+import type { Started } from "@/components/RefundCard";
 import { Scooter } from "@/components/Scooter";
 import { Card } from "@/components/ui/card";
-import { arrivesBy, rupees, today } from "@/lib/payments";
+import { rupees, today } from "@/lib/payments";
 import { KYC_FAILED } from "@/lib/riderStatus";
 import { isRefunded, type Progress } from "@/lib/riderSteps";
 import { cn } from "@/lib/utils";
@@ -14,11 +15,12 @@ type Dates = Partial<Database["public"]["Functions"]["my_journey"]["Returns"][nu
 type Stop = { label: string; state: "done" | "now" | "next" | "bad" | "refund"; on?: string | null; /** What the card says while they are here, if not the label. */ title?: string };
 
 /** Every step so far, the one they are at, and what comes next. */
-function stops(p: Progress, d: Dates): Stop[] {
+function stops(p: Progress, d: Dates, started?: Started): Stop[] {
   const kyc = p.kyc_status ?? "Not Started";
   const verified = kyc === "Approved";
   const reviewing = kyc === "In Review";
   const handedIn = ["pending", "approved"].includes(p.documents_status);
+  const begun: Stop | undefined = started && { label: t("{amount} refund started", { amount: rupees(started.amount) }), state: "refund", on: started.on };
   const refund: Stop = { label: t("{amount} refunded", { amount: rupees(p.refunded_total) }), state: "refund", on: d.refunded_on };
   const list: Stop[] = [
     { label: "Signed up", state: "done", on: d.signed_up_on },
@@ -37,11 +39,15 @@ function stops(p: Progress, d: Dates): Stop[] {
   if (p.decision === "rejected") {
     const end: Stop[] = [{ label: "Not approved", state: "bad", on: d.decided_on }];
     if (isRefunded(p)) end.push(refund);
+    else if (begun) end.push(begun);
     else if (p.paid_total > 0) end.push({ label: "Refund", state: "next" });
     return [...list.filter((s) => s.state === "done"), ...end];
   }
   const approved = p.decision === "approved";
   if (isRefunded(p)) return [...list, ...(approved ? [{ label: "Approved", state: "done", on: d.decided_on } as Stop] : []), refund];
+
+  // Everything is on its way back.
+  if (begun && !p.started_on && started!.amount >= p.paid_total) return [...list.filter((s) => s.state === "done"), begun];
 
   if (p.refunded_total > 0 && !p.started_on) list.push(refund);
   list.push(
@@ -61,11 +67,11 @@ const shortDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short", ...(iso.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }) });
 
 /** Where the rider is between signing up and their scooter. The road is the progress bar, and the scooter stands at their step. */
-export default function Journey({ progress, className }: { progress: Progress; className?: string }) {
+export default function Journey({ progress, started, className }: { progress: Progress; started?: Started; className?: string }) {
   const [dates, setDates] = useState<Dates>({});
-  const [arrives, setArrives] = useState<string | null>(null);
   const rejected = progress.decision === "rejected";
   const refunded = isRefunded(progress);
+  const refunding = !!started && !progress.started_on && started.amount >= progress.paid_total;
 
   useEffect(() => {
     supabase.rpc("my_journey").then(({ data, error }) => {
@@ -75,18 +81,9 @@ export default function Journey({ progress, className }: { progress: Progress; c
     });
   }, [progress]);
 
-  useEffect(() => {
-    if (!refunded) return;
-    supabase.rpc("my_payments").then(({ data, error }) => {
-      if (error) return console.error("refund failed to load", error);
-      const last = data.filter((p) => p.is_refund).at(-1);
-      setArrives(last ? arrivesBy(last) : null);
-    });
-  }, [refunded]);
-
-  const list = stops(progress, dates);
+  const list = stops(progress, dates, started);
   // A part refund is only history. A rejection stays the headline, also after the refund.
-  const open = list.findIndex((s) => s.state !== "done" && (s.state !== "refund" || refunded));
+  const open = list.findIndex((s) => s.state !== "done" && (s.state !== "refund" || refunded || refunding));
   const at = open < 0 ? list.length - 1 : open;
   const here = list[at];
   const next = list[at + 1];
@@ -94,13 +91,13 @@ export default function Journey({ progress, className }: { progress: Progress; c
   const red = here.state === "bad" || here.state === "refund";
 
   const under =
-    here.state === "refund" ? here.on && t("Sent on {date}", { date: shortDay(here.on) })
+    here.state === "refund" ? here.on && t(refunding ? "Started on {date}" : "Completed on {date}", { date: shortDay(here.on) })
     : rejected ? here.on && t("Decided on {date}", { date: shortDay(here.on) })
     : here.state === "done" ? here.on && shortDay(here.on)
     : last?.on && t("{step} on {date}", { step: t(last.label), date: shortDay(last.on) });
-  const ahead = refunded
-    ? arrives && arrives >= today() && t("In your account by {date}", { date: shortDay(arrives) })
-    : next && t("Next: {step}", { step: t(next.label) });
+  const ahead = refunding
+    ? started.by && t("In your account by {date}", { date: shortDay(started.by) })
+    : next && next.state !== "refund" && t("Next: {step}", { step: t(next.label) });
   const pieces = (colors: typeof PIECE) => list.map((s, i) => <span key={i} className={cn("h-[5px] flex-1 rounded-full", colors[s.state])} />);
 
   return (

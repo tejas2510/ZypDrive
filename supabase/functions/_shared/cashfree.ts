@@ -106,21 +106,30 @@ export async function settleOrder(db: SupabaseClient, orderId: string): Promise<
   return result;
 }
 
-type Refund = { cf_refund_id: string | number; cf_payment_id: string | number; refund_amount: number; refund_status: string; refund_arn?: string | null; processed_at?: string | null };
+type Refund = { cf_refund_id: string | number; cf_payment_id: string | number; refund_amount: number; refund_status: string; refund_arn?: string | null; created_at?: string | null; processed_at?: string | null };
+/** A refund Cashfree is still working on. */
+export type StartedRefund = { amount: number; started_on: string; method: string };
 
 /**
  * Records the refunds the team made for one of our orders in the Cashfree dashboard. We send no email about them: Cashfree
  * already emails the rider when a refund starts and when it is done.
- * Safe to call any number of times: the database takes each refund once.
+ * Safe to call any number of times: the database takes each refund once. Also gives the ones that are not finished yet.
  */
-export async function settleRefunds(db: SupabaseClient, orderId: string) {
+export async function settleRefunds(db: SupabaseClient, orderId: string): Promise<{ recorded: boolean; started: StartedRefund[] }> {
+  const found = { recorded: false, started: [] as StartedRefund[] };
   const { data: order, error } = await db.from("cashfree_orders").select("is_test").eq("order_id", orderId).single();
   if (error) throw error;
-  if (order.is_test !== (cashfreeMode === "test")) return;
+  if (order.is_test !== (cashfreeMode === "test")) return found;
   const refunds: Refund[] = (await cashfree(`/orders/${encodeURIComponent(orderId)}/refunds`)) ?? [];
   for (const r of refunds) {
+    if (["PENDING", "ONHOLD"].includes(r.refund_status)) {
+      // Only for a payment we counted. Cashfree sends a second payment of the same order back by itself.
+      const { data: paid, error: paidError } = await db.from("payments").select("method").eq("reference", String(r.cf_payment_id)).is("removed_at", null).maybeSingle();
+      if (paidError) throw paidError;
+      if (paid) found.started.push({ amount: Math.round(r.refund_amount), started_on: dayInIndia(r.created_at), method: paid.method });
+    }
     if (r.refund_status !== "SUCCESS") continue;
-    const { error: saveError } = await db.rpc("record_cashfree_refund", {
+    const { data: id, error: saveError } = await db.rpc("record_cashfree_refund", {
       p_order_id: orderId,
       p_payment_reference: String(r.cf_payment_id),
       p_refund_id: String(r.cf_refund_id),
@@ -129,7 +138,9 @@ export async function settleRefunds(db: SupabaseClient, orderId: string) {
       p_refunded_on: dayInIndia(r.processed_at),
     });
     if (saveError) throw saveError;
+    if (id) found.recorded = true;
   }
+  return found;
 }
 
 /** Paid orders of the last 30 days, to find refunds we were not told about. */

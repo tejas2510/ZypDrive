@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { cashfree, cashfreeMode, openOrders, settleOrder } from "../_shared/cashfree.ts";
+import { cashfree, cashfreeMode, openOrders, settleOrder, settleRefunds } from "../_shared/cashfree.ts";
 import { SITE } from "../_shared/email.ts";
 
 const corsHeaders = {
@@ -11,7 +11,8 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-// A rider paying online. Actions: ready (can they?), start (make an order), check (they are back from Cashfree's page).
+// A rider paying online. Actions: ready (can they?), start (make an order), check (they are back from Cashfree's page),
+// refunds (they opened their profile: record finished refunds, and tell them about started ones).
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -48,6 +49,19 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (error) throw error;
       return json(own ? { result: await settleOrder(db, own.order_id), amount: own.amount, purpose: own.purpose } : { result: "unpaid" });
+    }
+
+    if (body.action === "refunds") {
+      const { data: orders, error } = await db
+        .from("cashfree_orders")
+        .select("order_id")
+        .eq("user_id", user.id)
+        .gt("paid_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
+        .order("paid_at", { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      const found = await Promise.all(orders.map((o) => settleRefunds(db, o.order_id)));
+      return json({ recorded: found.some((f) => f.recorded), started: found.flatMap((f) => f.started) });
     }
 
     if (body.action === "start") {

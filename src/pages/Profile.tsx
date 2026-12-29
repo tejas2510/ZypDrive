@@ -15,11 +15,11 @@ import Journey from "@/components/Journey";
 import PaidCelebration from "@/components/PaidCelebration";
 import PayCard from "@/components/PayCard";
 import PaymentsCard from "@/components/PaymentsCard";
-import RefundCard from "@/components/RefundCard";
+import RefundCard, { type Started } from "@/components/RefundCard";
 import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import { currentStep, isRefunded, type Progress } from "@/lib/riderSteps";
-import { day } from "@/lib/payments";
+import { arrivesBy, day } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 
@@ -53,6 +53,7 @@ export default function Profile() {
   const [progress, setProgress] = useState<Progress>();
   const [params, setParams] = useSearchParams();
   const orderId = params.get("order_id");
+  const [started, setStarted] = useState<Started>();
   const [payResult, setPayResult] = useState<string>();
   const [paid, setPaid] = useState<{ amount: number; purpose: string }>();
 
@@ -95,7 +96,24 @@ export default function Profile() {
       });
   }, [user, orderId, setParams]);
 
+  // Finished refunds are recorded, and the rider hears about one that has only started.
+  const holding = !!progress && progress.first_paid && progress.paid_total > 0;
+  useEffect(() => {
+    if (!user || !holding) return setStarted(undefined);
+    supabase.functions
+      .invoke<{ recorded: boolean; started: { amount: number; started_on: string; method: string }[] }>("cashfree", { body: { action: "refunds" } })
+      .then(({ data, error }) => {
+        // Also while online payment is off. The page works without it.
+        if (error || !data) return console.error("refund check failed", error);
+        const last = data.started.at(-1);
+        setStarted(last && { amount: data.started.reduce((sum, r) => sum + r.amount, 0), on: last.started_on, by: arrivesBy({ method: last.method, paid_on: last.started_on }) });
+        if (data.recorded) void loadProgress();
+      });
+  }, [user, holding, loadProgress]);
+
   const step = progress && currentStep(progress);
+  // Everything they paid is on its way back, so nothing else is going on.
+  const refunding = !!started && !!progress && !progress.started_on && started.amount >= progress.paid_total;
   const kycFailed = KYC_FAILED.includes(progress?.kyc_status ?? "");
 
   return (
@@ -105,10 +123,10 @@ export default function Profile() {
       <main className="flex-1 container mx-auto px-4 py-10 md:py-14 max-w-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-3xl">My account</h1>
-          {progress && <RiderStatusPill rider={progress} />}
+          {progress && !refunding && <RiderStatusPill rider={progress} />}
         </div>
 
-        {progress && !progress.started_on && <Journey progress={progress} className="mt-6" />}
+        {progress && !progress.started_on && <Journey progress={progress} started={started} className="mt-6" />}
 
         {orderId && <Notice title="We're checking your payment"><p className="text-muted-foreground">Please wait. Don't close this page.</p></Notice>}
         {payResult === "pending" && (
@@ -135,7 +153,8 @@ export default function Profile() {
             <p className="text-muted-foreground">Nothing to do now. We'll email you the result.</p>
           </Notice>
         )}
-        {step === "check" && (
+        {started && <RefundCard amount={started.amount} started={started} />}
+        {step === "check" && !refunding && (
           <Notice title={progress?.first_paid ? "Payment received. Thank you!" : "We're checking your payment"}>
             <p className="text-muted-foreground">
               {progress?.first_paid
@@ -144,7 +163,7 @@ export default function Profile() {
             </p>
           </Notice>
         )}
-        {step === "done" && (
+        {step === "done" && !refunding && (
           <Notice title={progress?.ended_on ? "You have returned your scooter" : progress?.started_on ? "You're all set" : "Congratulations! You're approved"}>
             {progress?.ended_on ? (
               <p className="text-muted-foreground">Thank you for riding with Zypdrive.</p>
