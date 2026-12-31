@@ -18,5 +18,8 @@ export function fullNumber(country: string, typed: string): string | null {
   return `+${code}${digits}`;
 }
 
+/** Whether this can still become a number, so nothing in it belongs to an email. Also true while it is empty. */
+export const looksLikePhone = (text: string) => !/[^\d\s()+.-]/.test(text);
+
 /** Easier to read: +91 98765 43210. Anything that is not an Indian mobile number stays as it is. */
 export const prettyPhone = (text: string) => text.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");

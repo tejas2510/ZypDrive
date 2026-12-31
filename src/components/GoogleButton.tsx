@@ -24,6 +24,9 @@ export default function GoogleButton({ next }: { next: string }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+      </div>
       <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => void start()}>
         <svg aria-hidden viewBox="0 0 48 48" className="h-5 w-5">
           <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
@@ -33,9 +36,6 @@ export default function GoogleButton({ next }: { next: string }) {
         </svg>
         Continue with Google
       </Button>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" /> or use your email <span className="h-px flex-1 bg-border" />
-      </div>
     </div>
   );
 }
