@@ -4,6 +4,7 @@ DO $$
 DECLARE
   a uuid := gen_random_uuid();
   b uuid := gen_random_uuid();
+  m uuid := gen_random_uuid();
 BEGIN
   INSERT INTO auth.users (id, email) VALUES (a, 'a@test.invalid'), (b, 'b@test.invalid');
 
@@ -90,6 +91,22 @@ BEGIN
   ASSERT (SELECT (first_month, later_months) = (5100, 5100) FROM public.my_progress()), 'every month';
   UPDATE public.coupons SET active = false WHERE code = 'ALWAYS700';
   ASSERT (SELECT first_month FROM public.riders WHERE user_id = a) = 5100, 'riders keep a code that is turned off later';
+  PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
+
+  -- a rider with only a mobile number: listed by it, and never gets a code made for someone else
+  INSERT INTO auth.users (id, phone) VALUES (m, '910000000001');
+  ASSERT (SELECT login_email FROM public.riders WHERE user_id = m) = '+910000000001', 'listed by mobile number';
+  INSERT INTO public.coupons (code, percent_off, every_month, only_email) VALUES ('FORMOBILE', 15, true, '+910000000001');
+  PERFORM set_config('request.jwt.sub', m::text, true), set_config('request.jwt.claims', json_build_object('sub', m)::text, true);
+  ASSERT public.use_coupon('FORASHA') = 'invalid', 'no email, and made for someone else';
+  ASSERT public.use_coupon('LASTDAY') = 'ok', 'made for anyone';
+  ASSERT public.use_coupon('FORMOBILE') = 'ok', 'made for this mobile number';
+  UPDATE auth.users SET email = 'm@test.invalid' WHERE id = m;
+  ASSERT (SELECT login_email FROM public.riders WHERE user_id = m) = 'm@test.invalid', 'listed by email once it is verified';
+  ASSERT public.use_coupon('FORMOBILE') = 'ok', 'still theirs after adding an email';
+  PERFORM set_config('request.jwt.sub', a::text, true), set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  ASSERT public.use_coupon('FORMOBILE') = 'invalid', 'not for a rider without that number';
+  ASSERT public.phone_taken('910000000001', a) AND NOT public.phone_taken('910000000001', m) AND NOT public.phone_taken('910000000002', a), 'number of another account';
   PERFORM set_config('request.jwt.sub', '', true), set_config('request.jwt.claims', '', true);
 
   UPDATE public.rider_payments SET decision = 'rejected' WHERE user_id = a;
@@ -574,6 +591,7 @@ BEGIN
     AND NOT has_function_privilege('authenticated', 'public.record_cashfree_refund(text, text, text, int, text, date)', 'EXECUTE')
     AND NOT has_table_privilege('authenticated', 'public.cashfree_refunds', 'SELECT')
     AND NOT has_function_privilege('authenticated', 'public.take_payment_help(text[])', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.phone_taken(text, uuid)', 'EXECUTE')
     AND has_function_privilege('anon', 'public.prices()', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.my_progress()', 'EXECUTE'), 'grants';
 END $$;

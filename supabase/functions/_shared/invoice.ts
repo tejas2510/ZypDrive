@@ -101,7 +101,8 @@ export async function invoicePdf(inv: Invoice): Promise<string> {
   write("Bill to", LEFT, y, { color: MUTED });
   y -= 16;
   for (const line of wrap(inv.buyer.name, bold, 11, 480)) { write(line, LEFT, y, { size: 11, font: bold }); y -= 14; }
-  write([inv.buyer.email, inv.buyer.phone].filter(Boolean).join("   "), LEFT, y, { color: MUTED });
+  // A rider without an email has their mobile number there instead.
+  write([inv.buyer.email.includes("@") && inv.buyer.email, inv.buyer.phone].filter(Boolean).join("   "), LEFT, y, { color: MUTED });
 
   y -= 34;
   page.drawRectangle({ x: LEFT, y: y - 8, width: RIGHT - LEFT, height: 24, color: rgb(0.96, 0.95, 0.93) });

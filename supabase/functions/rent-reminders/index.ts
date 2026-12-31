@@ -57,8 +57,11 @@ Deno.serve(async (req) => {
       if (taken?.code === "23505") continue;
       if (taken) throw taken;
       try {
-        const mail = rentEmail(r.rent_due, r.next_due, r.days_late);
-        await sendEmail(r.login_email, mail.subject, mail.text, mail.html);
+        // A rider without an email is only on the team's list below, once for each step like everyone else.
+        if (r.login_email.includes("@")) {
+          const mail = rentEmail(r.rent_due, r.next_due, r.days_late);
+          await sendEmail(r.login_email, mail.subject, mail.text, mail.html);
+        }
         sent++;
       } catch (e) {
         failed++;

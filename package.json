@@ -9,7 +9,8 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
-    "check:languages": "node scripts/check-languages.mjs"
+    "check:languages": "node scripts/check-languages.mjs",
+    "check:phone": "node scripts/check-phone.mjs"
   },
   "dependencies": {
     "@didit-protocol/sdk-web": "^0.3.1",

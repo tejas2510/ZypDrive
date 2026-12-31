@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 export type Claim = { id: string; amount: number; method: string; reference: string; created_at: string };
 
 /** A rider says they have paid. The team checks the bank before confirming. */
-export default function ClaimBox({ userId, claim, onDone }: { userId: string; claim: Claim; onDone: () => Promise<void> }) {
+export default function ClaimBox({ userId, hasEmail, claim, onDone }: { userId: string; hasEmail: boolean; claim: Claim; onDone: () => Promise<void> }) {
   const [amount, setAmount] = useState(String(claim.amount));
   const [refusing, setRefusing] = useState(false);
   const [why, setWhy] = useState("");
@@ -19,7 +19,7 @@ export default function ClaimBox({ userId, claim, onDone }: { userId: string; cl
     setBusy(true);
     try {
       const { emailed, invoice } = await call<{ emailed?: boolean; invoice?: string }>({ ...body, user_id: userId, value: claim.id });
-      if (emailed === false) toast({ title: "Saved, but the email did not go out", variant: "destructive" });
+      if (emailed === false && hasEmail) toast({ title: "Saved, but the email did not go out", variant: "destructive" });
       else toast({ title: done, description: noInvoice(invoice) });
     } catch (e) {
       toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
@@ -42,7 +42,7 @@ export default function ClaimBox({ userId, claim, onDone }: { userId: string; cl
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void act({ action: "reject_claim", reason: why }, "Rider emailed");
+            void act({ action: "reject_claim", reason: why }, hasEmail ? "Rider emailed" : "The rider sees this on their account");
           }}
         >
           <Input
@@ -63,7 +63,7 @@ export default function ClaimBox({ userId, claim, onDone }: { userId: string; cl
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void act({ action: "confirm_claim", amount: Number(amount) }, "Payment confirmed, and the rider was emailed a receipt");
+            void act({ action: "confirm_claim", amount: Number(amount) }, hasEmail ? "Payment confirmed, and the rider was emailed a receipt" : "Payment confirmed");
           }}
         >
           <div className="space-y-2">

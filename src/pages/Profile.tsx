@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { KYC_FAILED } from "@/components/KycStatusPill";
 import AccountSettings from "@/components/AccountSettings";
 import DocumentsCard from "@/components/DocumentsCard";
+import EmailBar from "@/components/EmailBar";
 import HandoverCard from "@/components/HandoverCard";
 import InvoicesCard from "@/components/InvoicesCard";
 import Journey from "@/components/Journey";
@@ -21,6 +22,7 @@ import RentCard from "@/components/RentCard";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import { currentStep, isRefunded, type Progress } from "@/lib/riderSteps";
 import { arrivesBy, day } from "@/lib/payments";
+import { prettyPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 
@@ -140,6 +142,7 @@ export default function Profile() {
       <Navbar />
       {paid && <PaidCelebration {...paid} nextDue={progress?.next_due} onClose={() => setPaid(undefined)} />}
       <main className="flex-1 container mx-auto px-4 py-10 md:py-14 max-w-xl">
+        {user && <EmailBar user={user} />}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-3xl">My account</h1>
           {progress && !refunding && <RiderStatusPill rider={progress} />}
@@ -150,7 +153,7 @@ export default function Profile() {
         {orderId && <Notice title="We're checking your payment"><p className="text-muted-foreground">Please wait. Don't close this page.</p></Notice>}
         {payResult === "pending" && (
           <Notice title="We're waiting for your bank">
-            <p className="text-muted-foreground">If money left your account, don't pay again. We'll email you a receipt when it reaches us.</p>
+            <p className="text-muted-foreground">If money left your account, don't pay again. Your receipt shows here when it reaches us.</p>
           </Notice>
         )}
         {payResult === "unpaid" && (
@@ -169,7 +172,7 @@ export default function Profile() {
         )}
         {step === "kyc-wait" && (
           <Notice title="We're checking your ID">
-            <p className="text-muted-foreground">Nothing to do now. We'll email you the result.</p>
+            <p className="text-muted-foreground">Nothing to do now. The result shows here.</p>
           </Notice>
         )}
         {started && <RefundCard amount={started.amount} started={started} />}
@@ -177,8 +180,8 @@ export default function Profile() {
           <Notice title={progress?.first_paid ? "Payment received. Thank you!" : "We're checking your payment"}>
             <p className="text-muted-foreground">
               {progress?.first_paid
-                ? "We're checking your details now. We'll email you, then hand over your scooter."
-                : "Nothing to do now. We'll email you when we're done."}
+                ? "We're checking your details now. After that, we hand over your scooter."
+                : "Nothing to do now. You'll see it here when we're done."}
             </p>
           </Notice>
         )}
@@ -211,7 +214,7 @@ export default function Profile() {
           <RefundCard amount={progress.refunded_total} onAgain={step === "refunded" ? loadProgress : undefined} />
         )}
         {step === "pay" && progress && <PayCard progress={progress} onChange={loadProgress} />}
-        {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} version={version} />}
+        {user && step === "details" && <DocumentsCard userId={user.id} onChange={loadProgress} version={version} phone={user.phone ? `+${user.phone}` : undefined} />}
 
         {user && <PaymentsCard version={version} />}
         {user && <InvoicesCard version={version} />}
@@ -236,7 +239,7 @@ export default function Profile() {
         )}
 
         <p className="mt-8 text-sm text-muted-foreground break-words">
-          Signed in as {user?.email}.{" "}
+          Signed in as {user?.email || prettyPhone(user?.phone ?? "")}.{" "}
           <button
             type="button"
             className="text-primary hover:underline"

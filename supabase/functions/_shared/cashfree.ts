@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { paidOnlineEmail, receipt, sendEmail, SITE, TEAM_EMAIL, wrongAmountEmail } from "./email.ts";
+import { loginName, paidOnlineEmail, receipt, sendEmail, SITE, TEAM_EMAIL, wrongAmountEmail } from "./email.ts";
 import { type InvoiceFile, issueInvoice } from "./invoice.ts";
 
 const ID = Deno.env.get("CASHFREE_CLIENT_ID") ?? "";
@@ -84,7 +84,7 @@ async function reportWrongAmount(db: SupabaseClient, orderId: string, userId: st
   try {
     const { data: found, error: userError } = await db.auth.admin.getUserById(userId);
     if (userError) throw userError;
-    const mail = wrongAmountEmail(found.user!.email!, amount, `${wrong.payment_amount} ${wrong.payment_currency}`, orderId, String(wrong.cf_payment_id));
+    const mail = wrongAmountEmail(loginName(found.user!), amount, `${wrong.payment_amount} ${wrong.payment_currency}`, orderId, String(wrong.cf_payment_id));
     await sendEmail(TEAM_EMAIL, mail.subject, mail.text, mail.html);
   } catch (e) {
     // Taken back, so the next check tries again.
@@ -123,20 +123,20 @@ export async function settleOrder(db: SupabaseClient, orderId: string): Promise<
       db.auth.admin.getUserById(order.user_id),
     ]);
     if (lineError ?? userError) throw lineError ?? userError;
-    const email = found.user!.email!;
+    const who = loginName(found.user!);
     // Invoice numbers must run without gaps, so pretend money never takes one.
     const file: InvoiceFile | null = order.is_test ? null : await issueInvoice(db, id).then((i) => i.file, (e) => {
       console.error("invoice failed", e);
       return null;
     });
     const mail = receipt(line, !!file);
-    await sendEmail(email, mail.subject, mail.text, mail.html, { file }).catch((e) => console.error("receipt email failed", e));
+    await sendEmail(found.user!.email, mail.subject, mail.text, mail.html, { file }).catch((e) => console.error("receipt email failed", e));
     if (line.purpose === "first") {
       await sendEmail(
         TEAM_EMAIL,
-        `${email} paid ₹${line.amount.toLocaleString("en-IN")}. Please check them`,
-        `${email} paid their first ₹${line.amount.toLocaleString("en-IN")} online. Check their details, then approve or reject them: ${SITE}/admin`,
-        paidOnlineEmail(email, line),
+        `${who} paid ₹${line.amount.toLocaleString("en-IN")}. Please check them`,
+        `${who} paid their first ₹${line.amount.toLocaleString("en-IN")} online. Check their details, then approve or reject them: ${SITE}/admin`,
+        paidOnlineEmail(who, line),
       ).catch((e) => console.error("team payment email failed", e));
     }
   } catch (e) {

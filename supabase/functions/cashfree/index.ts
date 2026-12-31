@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
         order_currency: "INR",
         customer_details: {
           customer_id: user.id.replaceAll("-", ""),
-          customer_email: user.email,
+          customer_email: user.email || undefined,
           customer_phone: details.phone.replace(/\D/g, "").slice(-10),
         },
         order_meta: {

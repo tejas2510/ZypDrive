@@ -32,7 +32,7 @@ export default function RentCard({ progress: p, onChange }: { progress: Progress
     return (
       <Card className="mt-6 p-5 md:p-6 space-y-3">
         <h2 className="font-heading text-xl">We're checking your rent payment</h2>
-        <p className="text-muted-foreground">Nothing to do now. We'll email you a receipt.</p>
+        <p className="text-muted-foreground">Nothing to do now. Your receipt shows here when we're done.</p>
       </Card>
     );
   }
@@ -53,7 +53,7 @@ export default function RentCard({ progress: p, onChange }: { progress: Progress
         </p>
       )}
       {!open ? (
-        <p className="text-sm text-muted-foreground">{t("Nothing to do now. You can pay here from {n} days before, and we'll remind you by email.", { n: OPENS })}</p>
+        <p className="text-sm text-muted-foreground">{t("Nothing to do now. You can pay here from {n} days before.", { n: OPENS })}</p>
       ) : p.payment_blocked ? (
         <p>Payment is on hold. Please contact us.</p>
       ) : details !== undefined && (

@@ -10,7 +10,8 @@ import Coupons, { type Coupon } from "@/components/admin/Coupons";
 import Invoices, { type InvoiceLine } from "@/components/admin/Invoices";
 import PaymentSettings, { type PaymentDetails } from "@/components/admin/PaymentSettings";
 import RiderPanel from "@/components/admin/RiderPanel";
-import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
+import NoEmail from "@/components/admin/NoEmail";
+import { hasEmail, isSamePerson, login, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 import RiderStatusPill from "@/components/RiderStatusPill";
 import CodeInput from "@/components/CodeInput";
 import { kycLabel, KycStatusPill } from "@/components/KycStatusPill";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import Rents, { type RentSettings } from "@/components/admin/Rents";
 import { dueText, rupees } from "@/lib/payments";
+import { prettyPhone } from "@/lib/phone";
 import { riderStatus } from "@/lib/riderStatus";
 import { isRefunded } from "@/lib/riderSteps";
 import { Button } from "@/components/ui/button";
@@ -275,7 +277,7 @@ export default function Admin() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Login email</TableHead>
+                <TableHead>Rider</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>ID check</TableHead>
                 <TableHead>Documents</TableHead>
@@ -288,10 +290,10 @@ export default function Admin() {
               {riders.map((r) => (
                 <TableRow key={r.user_id}>
                   <TableCell>
-                    {r.login_email}
+                    {login(r)}{!hasEmail(r) && <NoEmail />}
                     {r.login_blocked && <span className="ml-2 text-xs text-destructive">Login blocked</span>}
                     {data.same_person.filter((m) => m.user_id === r.user_id && isSamePerson(m)).map((m) => (
-                      <div key={m.other_id} className="text-xs text-destructive">Same person as {m.other_email}</div>
+                      <div key={m.other_id} className="text-xs text-destructive">Same person as {prettyPhone(m.other_email)}</div>
                     ))}
                   </TableCell>
                   <TableCell><RiderStatusPill rider={r} /></TableCell>

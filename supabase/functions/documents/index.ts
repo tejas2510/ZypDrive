@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { claimEmail, sendEmail, SITE, TEAM_EMAIL } from "../_shared/email.ts";
+import { claimEmail, loginName, sendEmail, SITE, TEAM_EMAIL } from "../_shared/email.ts";
 import { findInvoice } from "../_shared/invoice.ts";
 import { handoverPhotos } from "../_shared/handover.ts";
 import { riderFiles } from "../_shared/rider-files.ts";
@@ -86,9 +86,9 @@ Deno.serve(async (req) => {
         // Already saved, so a failed alert must not fail the request.
         await sendEmail(
           TEAM_EMAIL,
-          `Payment to confirm: ₹${claim.amount} from ${user.email}`,
-          `${user.email} says they paid ₹${claim.amount}. Payment ID: ${claim.reference}.\n\nCheck your bank, then confirm it here: ${SITE}/admin`,
-          claimEmail(user.email ?? "", claim.amount, claim.method, claim.reference),
+          `Payment to confirm: ₹${claim.amount} from ${loginName(user)}`,
+          `${loginName(user)} says they paid ₹${claim.amount}. Payment ID: ${claim.reference}.\n\nCheck your bank, then confirm it here: ${SITE}/admin`,
+          claimEmail(loginName(user), claim.amount, claim.method, claim.reference),
         ).catch((e) => console.error("payment alert failed", e));
       }
       return json({ result });

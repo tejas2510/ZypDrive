@@ -136,6 +136,17 @@ export function accountDeletedEmail(): string {
   );
 }
 
+export function verifyEmail(code: string): string {
+  return layout(
+    "Enter this code to verify your email.",
+    "Verify your email",
+    paragraph("Enter this code on your Zypdrive account page. After that, your bills and rent reminders come to this email.") +
+      codeBox(code) +
+      paragraph("The code works for <strong>1 hour</strong>. Never share it: our team will not ask you for it."),
+    "You got this because someone added this address to an account on zypdrive.com. If that wasn't you, ignore this email.",
+  );
+}
+
 export function signupCodeEmail(code: string): string {
   return layout(
     "Enter this code to finish creating your account.",
@@ -163,7 +174,7 @@ export function documentsEmail(loginEmail: string): string {
     `${escapeHtml(loginEmail)} has uploaded all their documents.`,
     "A rider's documents are ready to check",
     paragraph("This rider has uploaded everything we need.") +
-      facts([["Login email", loginEmail]]) +
+      facts([["Rider", loginEmail]]) +
       button(`${SITE}/admin`, "Open admin"),
     "Internal alert for the Zypdrive team.",
   );
@@ -295,7 +306,7 @@ export function teamRentEmail(rents: TeamRent[]): { subject: string; text: strin
       subject,
       subject,
       list("Late", late) + list("Due soon", soon) + button(`${SITE}/admin`, "Open admin"),
-      "Internal alert for the Zypdrive team. Riders were emailed too.",
+      "Internal alert for the Zypdrive team. Riders listed by email were emailed too. Message the ones listed by mobile number yourself.",
     ),
   };
 }
@@ -319,7 +330,7 @@ export function claimEmail(loginEmail: string, amount: number, method: string, r
     "A rider says they have paid",
     paragraph("Look for this payment in your bank or UPI app. Then confirm it in admin.") +
       facts([
-        ["Login email", loginEmail],
+        ["Rider", loginEmail],
         ["Amount", `₹${amount.toLocaleString("en-IN")}`],
         ["Paid by", METHOD_NAMES[method]],
         ["Payment ID", reference],
@@ -336,7 +347,7 @@ export function paidOnlineEmail(loginEmail: string, p: PaymentLine): string {
     "A rider paid online",
     paragraph("Cashfree has confirmed this payment, so there is nothing to look for in your bank. Check the rider's details, then approve or reject them.") +
       facts([
-        ["Login email", loginEmail],
+        ["Rider", loginEmail],
         ["Amount", `₹${p.amount.toLocaleString("en-IN")}`],
         ["Paid by", METHOD_NAMES[p.method]],
         ["Cashfree payment ID", p.reference ?? ""],
@@ -355,7 +366,7 @@ export function wrongAmountEmail(loginEmail: string, amount: number, paid: strin
     subject,
     text: `${intro}\n\nCashfree reports: ${paid}\nOrder: ${orderId}\nPayment ID: ${reference}\n\n${next}\n\n${SITE}/admin`,
     html: layout(intro, "A payment has the wrong amount", paragraph(intro) + paragraph(next) +
-      facts([["Login email", loginEmail], ["We asked for", rupees(amount)], ["Cashfree reports", paid], ["Cashfree order", orderId], ["Cashfree payment ID", reference]]) +
+      facts([["Rider", loginEmail], ["We asked for", rupees(amount)], ["Cashfree reports", paid], ["Cashfree order", orderId], ["Cashfree payment ID", reference]]) +
       button(`${SITE}/admin`, "Open admin"), "Internal alert for the Zypdrive team."),
   };
 }
@@ -383,11 +394,11 @@ export function teamPaymentHelpEmail(riders: Struggling[]): { subject: string; t
     `${rupees(r.amount)}, ${new Date(r.tried_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}, phone ${r.phone ?? "not given"}`;
   return {
     subject,
-    text: `${riders.map((r) => `${r.login_email}: ${line(r)}`).join("\n")}\n\nWe emailed them to offer help. A quick call may help too.\n\n${SITE}/admin`,
+    text: `${riders.map((r) => `${r.login_email}: ${line(r)}`).join("\n")}\n\nWe emailed those who have an email. A quick call may help too.\n\n${SITE}/admin`,
     html: layout(
       "A quick call may help them finish.",
       riders.length === 1 ? "A rider didn't finish paying" : "Riders who didn't finish paying",
-      paragraph("They opened the payment page but have not paid. We emailed them to offer help. A quick call may help too.") +
+      paragraph("They opened the payment page but have not paid. We emailed those who have an email. A quick call may help too.") +
         facts(riders.map((r) => [escapeHtml(r.login_email), escapeHtml(line(r))])) + button(`${SITE}/admin`, "Open admin"),
       "Internal alert for the Zypdrive team.",
     ),
@@ -431,7 +442,12 @@ export function contactEmail(name: string, email: string, phone: string, message
   );
 }
 
-export async function sendEmail(to: string, subject: string, text: string, html: string, { replyTo = TEAM_EMAIL, file = null as { name: string; pdf: string } | null } = {}) {
+/** What a rider signs in with: their email, or their mobile number while they have none. */
+export const loginName = (user: { email?: string; phone?: string }) => user.email || `+${user.phone}`;
+
+/** Throws when it could not be sent, also for a rider who has no email. */
+export async function sendEmail(to: string | undefined, subject: string, text: string, html: string, { replyTo = TEAM_EMAIL, file = null as { name: string; pdf: string } | null } = {}) {
+  if (!to?.includes("@")) throw new Error("no email address");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {

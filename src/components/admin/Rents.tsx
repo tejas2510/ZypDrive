@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { call } from "@/components/admin/api";
-import { when, type Rider } from "@/components/admin/riders";
+import NoEmail from "@/components/admin/NoEmail";
+import { hasEmail, login, when, whatsapp, type Rider } from "@/components/admin/riders";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,13 +15,8 @@ import { cn } from "@/lib/utils";
 export type RentSettings = { rent_reminders_on: boolean; rent_steps: number[]; rent_repeat: number };
 const DEFAULTS: RentSettings = { rent_reminders_on: true, rent_steps: [-3, 0, 2, 5, 9, 14], rent_repeat: 7 };
 
-/** Opens WhatsApp with the message ready. The team presses send. */
-function whatsapp(r: Rider) {
-  const digits = (r.phone ?? "").replace(/\D/g, "");
-  const number = digits.length === 10 ? `91${digits}` : digits.replace(/^0(?=\d{10}$)/, "91");
-  const text = `Hi, this is Zypdrive. Your scooter rent of ${rupees(r.rent_due ?? 0)} ${(r.days_late ?? 0) > 0 ? `was due on ${day(r.next_due!)}` : `is due on ${day(r.next_due!)}`}. You can pay here: https://www.zypdrive.com/profile`;
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
-}
+const reminder = (r: Rider) =>
+  `Hi, this is Zypdrive. Your scooter rent of ${rupees(r.rent_due ?? 0)} ${(r.days_late ?? 0) > 0 ? `was due on ${day(r.next_due!)}` : `is due on ${day(r.next_due!)}`}. You can pay here: https://www.zypdrive.com/profile`;
 
 const numbers = (text: string) => text.split(/[\s,]+/).filter(Boolean).map(Number);
 
@@ -54,7 +50,7 @@ function Reminders({ settings, onChange }: { settings: RentSettings; onChange: (
           <Switch id="reminders-on" checked={on} onCheckedChange={setOn} />
         </div>
         <p className="text-sm text-muted-foreground">
-          Riders are emailed on these days until they pay. On the same days you get one email with everyone who is late or due soon.
+          Riders are emailed on these days until they pay. On the same days you get one email with everyone who is late or due soon, also those without an email.
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
@@ -84,8 +80,8 @@ export default function Rents({ riders, settings, open, onChange }: {
   onChange: () => Promise<void>;
 }) {
   const late = riders.filter((r) => (r.days_late ?? 0) > 0);
-  // Not the ones who say they have paid.
-  const toRemind = late.filter((r) => !r.payment_claimed);
+  // Not the ones who say they have paid, or have no email.
+  const toRemind = late.filter((r) => !r.payment_claimed && hasEmail(r));
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
 
@@ -121,7 +117,7 @@ export default function Rents({ riders, settings, open, onChange }: {
             {late.length ? `${late.length} late, ${rupees(late.reduce((sum, r) => sum + (r.rent_due ?? 0), 0))} owed.` : "Nobody is late."}
             {toRemind.length > 1 && (
               <Button variant="outline" size="sm" disabled={busy} onBlur={() => setSure(false)} onClick={() => (sure ? void remind(toRemind) : setSure(true))}>
-                {busy ? "Sending…" : sure ? `Email all ${toRemind.length} now?` : "Remind everyone late"}
+                {busy ? "Sending…" : sure ? `Email all ${toRemind.length} now?` : "Email everyone late"}
               </Button>
             )}
           </div>
@@ -140,7 +136,7 @@ export default function Rents({ riders, settings, open, onChange }: {
               {riders.map((r) => (
                 <TableRow key={r.user_id}>
                   <TableCell>
-                    {r.login_email}
+                    {login(r)}{!hasEmail(r) && <NoEmail />}
                     <div className="text-xs text-muted-foreground">{r.phone}</div>
                   </TableCell>
                   <TableCell>
@@ -156,14 +152,14 @@ export default function Rents({ riders, settings, open, onChange }: {
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{r.next_due ? rupees(r.rent_due ?? 0) : "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">{day(r.started_on!)}</TableCell>
-                  <TableCell className="whitespace-nowrap">{when(r.reminded_at ?? null)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{hasEmail(r) ? when(r.reminded_at ?? null) : "Message them yourself"}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
-                      {!!r.rent_due && !r.payment_claimed && (
+                      {!!r.rent_due && !r.payment_claimed && hasEmail(r) && (
                         <Button variant="outline" size="sm" disabled={busy} onClick={() => void remind([r])}>Send reminder</Button>
                       )}
                       {r.next_due && r.phone && !r.payment_claimed && (r.days_late ?? 0) >= -7 && (
-                        <Button asChild variant="outline" size="sm"><a href={whatsapp(r)} target="_blank" rel="noopener noreferrer">WhatsApp</a></Button>
+                        <Button asChild variant="outline" size="sm"><a href={whatsapp(r, reminder(r))} target="_blank" rel="noopener noreferrer">WhatsApp</a></Button>
                       )}
                       <Button variant="outline" size="sm" onClick={() => open(r.user_id)}>Open</Button>
                     </div>

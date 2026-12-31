@@ -10,9 +10,13 @@ import { toast } from "@/hooks/use-toast";
 import LanguagePicker from "@/components/LanguagePicker";
 import CodeInput from "@/components/CodeInput";
 import GoogleButton from "@/components/GoogleButton";
+import PhoneInput from "@/components/PhoneInput";
 import { useCaptcha } from "@/hooks/useCaptcha";
 import { KYC_LOCKED } from "@/components/KycStatusPill";
-import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { loginSettings } from "@/lib/loginSettings";
+import { fullNumber } from "@/lib/phone";
+import { Loader2, MessageCircle } from "lucide-react";
 
 /** Where to go after signing in. Riders on their way to their profile who still need the ID check go straight to it. */
 async function destination(next: string): Promise<string> {
@@ -29,10 +33,13 @@ function sanitizeNext(raw: string | null): string {
 }
 
 type Mode = "signin" | "signup" | "otp" | "forgot";
+type By = "phone" | "email";
 
 /** Turn backend auth errors into something a rider can act on. */
-function friendly(message: string): string {
+function friendly(message: string, by: By): string {
   const m = message.toLowerCase();
+  if (by === "phone" && m.includes("invalid login credentials")) return "That mobile number and password don't match. If you joined with email or Google, tap 'Use email or Google'.";
+  if (by === "phone" && m.includes("already registered")) return "This number already has an account. Sign in, or tap 'Forgot your password?'.";
   if (m.includes("invalid login credentials")) return "That email and password don't match. If you joined with Google, tap 'Continue with Google'. Or reset your password.";
   if (m.includes("already registered") || m.includes("already been registered")) return "You already have an account with this email. Tap 'Continue with Google' if you joined that way, or sign in with your password.";
   if (m.includes("token has expired") || m.includes("expired")) return "That code is wrong or too old. Check the newest email, or tap 'Send a new code'.";
@@ -48,6 +55,11 @@ export default function Login() {
   const navigate = useNavigate();
   const next = sanitizeNext(params.get("next"));
   const [mode, setMode] = useState<Mode>("signin");
+  // Undefined until we know whether the server takes mobile numbers.
+  const [by, setBy] = useState<By>();
+  const [phoneOn, setPhoneOn] = useState(false);
+  const [country, setCountry] = useState("IN");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -76,6 +88,14 @@ export default function Login() {
   }, [navigate, next]);
 
   useEffect(() => {
+    void loginSettings().then((s) => {
+      setPhoneOn(s.phone);
+      // Our team signs in with email.
+      setBy(s.phone && next !== "/admin" ? "phone" : "email");
+    });
+  }, [next]);
+
+  useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
@@ -83,10 +103,10 @@ export default function Login() {
 
   useEffect(() => {
     setNotice(null);
-  }, [mode]);
+  }, [mode, by]);
 
   function fail(err: unknown) {
-    const message = err instanceof Error ? friendly(err.message) : "Please try again.";
+    const message = err instanceof Error ? friendly(err.message, by!) : "Please try again.";
     toast({ title: "Something went wrong", description: message, variant: "destructive" });
   }
 
@@ -115,6 +135,15 @@ export default function Login() {
         const { error } = await supabase.functions.invoke("password-reset", { body: { email: email.trim(), captcha: await getToken() } });
         if (error) throw new Error("We couldn't send the link. Please try again in a minute.");
         setNotice("If that email has an account, a link to set a new password is on its way.");
+        return;
+      }
+
+      if (by === "phone") {
+        const number = fullNumber(country, phone);
+        if (!number) throw new Error(country === "IN" ? "Please enter your 10-digit mobile number." : "Please check your mobile number.");
+        const details = { phone: number, password, options: { captchaToken: await getToken() } };
+        const { error } = await (mode === "signup" ? supabase.auth.signUp(details) : supabase.auth.signInWithPassword(details));
+        if (error) throw error;
         return;
       }
 
@@ -168,12 +197,14 @@ export default function Login() {
 
   const sub =
     mode === "signin"
-      ? "Sign in to manage your subscription and verification."
+      ? by === "phone" ? "Sign in with your mobile number." : "Sign in to manage your subscription and verification."
       : mode === "signup"
-        ? "Sign up to start your Zypdrive subscription."
+        ? by === "phone" ? "You only need a mobile number." : "Sign up to start your Zypdrive subscription."
         : mode === "otp"
           ? t("Enter the 6-digit code we emailed to {email}. Check your spam folder too.", { email: email.trim() })
-          : "Enter your email and we'll send you a link to set a new password.";
+          : phoneOn ? "Pick what you have." : "Enter your email and we'll send you a link to set a new password.";
+  // Two ways to get back in, once riders can join without an email.
+  const twoWays = mode === "forgot" && phoneOn;
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-secondary/30 to-background px-4 py-10">
@@ -192,17 +223,25 @@ export default function Login() {
           <p className="text-sm text-center font-medium text-green-600 dark:text-green-400">{notice}</p>
         )}
 
-        {(mode === "signin" || mode === "signup") && <GoogleButton next={next} />}
+        {by === "email" && (mode === "signin" || mode === "signup") && <GoogleButton next={next} />}
 
-        <form className="space-y-4" onSubmit={submit}>
-          {mode !== "otp" && (
+        {by && <form className={cn("space-y-4", twoWays && "rounded-lg border p-4")} onSubmit={submit}>
+          {twoWays && <h2 className="font-semibold">I added an email</h2>}
+          {by === "phone" && (mode === "signin" || mode === "signup") && (
+            <div className="space-y-2">
+              <Label htmlFor="phone">Mobile number</Label>
+              <PhoneInput id="phone" autoFocus country={country} onCountry={setCountry} value={phone} onChange={setPhone} />
+              {mode === "signup" && <p className="text-xs text-muted-foreground">Check it. We call this number to bring your scooter.</p>}
+            </div>
+          )}
+          {mode !== "otp" && (by === "email" || mode === "forgot") && (
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
-                autoFocus
+                autoFocus={!twoWays}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -213,7 +252,7 @@ export default function Login() {
           {(mode === "signin" || mode === "signup") && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{by === "phone" && mode === "signup" ? "Choose a password" : "Password"}</Label>
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-foreground"
@@ -245,7 +284,7 @@ export default function Login() {
           )}
 
           {captchaBox}
-          <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
+          <Button type="submit" variant={twoWays ? "outline" : "hero"} size="lg" className="w-full" disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {busy
               ? "Please wait…"
@@ -263,7 +302,19 @@ export default function Login() {
               <Link to="/privacy" className="text-primary hover:underline">privacy policy</Link>.
             </p>
           )}
-        </form>
+        </form>}
+
+        {twoWays && (
+          <div className="space-y-3 rounded-lg border p-4">
+            <h2 className="font-semibold">I have no email</h2>
+            <p className="text-sm text-muted-foreground">Message us. We check it is you and give you a new password.</p>
+            <Button asChild variant="hero" size="lg" className="w-full">
+              <a href={`https://wa.me/919108721342?text=${encodeURIComponent(`Hi, I forgot my Zypdrive password. My mobile number is ${fullNumber(country, phone) ?? ""}`)}`} target="_blank" rel="noopener noreferrer">
+                <MessageCircle aria-hidden /> WhatsApp us
+              </a>
+            </Button>
+          </div>
+        )}
 
         <div className="text-center text-sm text-muted-foreground space-y-2">
           {mode === "otp" ? (
@@ -311,6 +362,14 @@ export default function Login() {
             </div>
           )}
         </div>
+
+        {phoneOn && (mode === "signin" || mode === "signup") && (
+          <div className="border-t pt-5">
+            <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => { setPassword(""); setBy(by === "phone" ? "email" : "phone"); }}>
+              {by === "phone" ? "Use email or Google" : "Use your mobile number"}
+            </Button>
+          </div>
+        )}
       </Card>
     </main>
   );

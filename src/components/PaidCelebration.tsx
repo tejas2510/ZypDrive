@@ -140,7 +140,7 @@ export default function PaidCelebration({ amount, purpose, nextDue, onClose }: {
             </Dialog.Title>
             <Dialog.Description className="mt-3 max-w-md text-lg leading-normal">
               {purpose === "first"
-                ? "Your scooter is one step closer. We'll check your details and email you."
+                ? "Your scooter is one step closer. We're checking your details now."
                 : nextDue ? t("Your rent is paid. Next rent: {date}. Happy riding!", { date: day(nextDue) }) : "Your rent is paid. Happy riding!"}
             </Dialog.Description>
             <Button size="lg" className="mt-6 w-full max-w-md bg-[#D4145F] text-base font-semibold text-white hover:bg-[#B80F51]" onClick={onClose}>

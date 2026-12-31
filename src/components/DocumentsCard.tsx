@@ -64,7 +64,7 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Riders use this as it is. In /admin, `team` sends everything through the admin server function instead. */
-export default function DocumentsCard({ userId, onChange, team, heading = true, settled = false, version }: {
+export default function DocumentsCard({ userId, onChange, team, heading = true, settled = false, version, phone }: {
   userId: string;
   onChange: () => void;
   team?: Call;
@@ -73,6 +73,8 @@ export default function DocumentsCard({ userId, onChange, team, heading = true, 
   settled?: boolean;
   /** A new one loads everything again, and leaves alone what they are typing. */
   version?: string | number;
+  /** The number they signed in with, so they do not type it twice. */
+  phone?: string;
 }) {
   const words = team ? WORDS.team : WORDS.rider;
   const [saved, setSaved] = useState<Details | null>();
@@ -97,13 +99,13 @@ export default function DocumentsCard({ userId, onChange, team, heading = true, 
       setSaved(row);
       setDocs(documents);
       if (keepTyping && typing.current) return;
-      setForm(row ?? {});
+      setForm(row ?? { phone });
       setEditing(!row?.phone);
     } catch (e) {
       console.error("documents failed to load", e);
       if (team) problem(e);
     }
-  }, [userId, team, call]);
+  }, [userId, team, call, phone]);
 
   useEffect(() => {
     void refresh(true);

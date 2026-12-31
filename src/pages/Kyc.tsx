@@ -126,7 +126,7 @@ export default function Kyc() {
 
           {status === "In Review" && (
             <p className="text-sm rounded-md bg-warning/10 p-3">
-              Thanks — your documents are with our team. We'll update your status here and email you once it's done.
+              Thanks — your documents are with our team. Your status here changes once it's done.
             </p>
           )}
           {status === "Approved" && (

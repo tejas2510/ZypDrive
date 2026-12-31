@@ -3,6 +3,8 @@ import { Check, ChevronRight, Circle, Clock, X } from "lucide-react";
 import { call } from "@/components/admin/api";
 import Delivery from "@/components/admin/Delivery";
 import Handover from "@/components/admin/Handover";
+import MobileLogin from "@/components/admin/MobileLogin";
+import NoEmail from "@/components/admin/NoEmail";
 import Payments from "@/components/admin/Payments";
 import RiderFiles from "@/components/admin/RiderFiles";
 import DocumentsCard from "@/components/DocumentsCard";
@@ -19,9 +21,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { dueText, rupees } from "@/lib/payments";
+import { prettyPhone } from "@/lib/phone";
 import { isRefunded } from "@/lib/riderSteps";
 import { cn } from "@/lib/utils";
-import { isSamePerson, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
+import { hasEmail, isSamePerson, login, price, when, type Action, type Rider, type SamePerson } from "@/components/admin/riders";
 
 type RiderDocument = {
   type: string;
@@ -134,7 +137,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
   const [refusing, setRefusing] = useState(false);
   const [why, setWhy] = useState("");
   const [filling, setFilling] = useState(false);
-  const [newEmail, setNewEmail] = useState(rider.login_email);
+  const [newEmail, setNewEmail] = useState(hasEmail(rider) ? rider.login_email : "");
 
   const items = checklist(rider);
   const complete = items.every((i) => i.state === "ok");
@@ -174,7 +177,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
   async function review(d: RiderDocument, value: "approved" | "rejected", reason?: string) {
     await run(
       { action: "review_document", user_id: rider.user_id, type: d.type, path: d.path, value, reason },
-      value === "approved" ? "Document approved" : "Document rejected, and the rider was emailed",
+      value === "approved" ? "Document approved" : hasEmail(rider) ? "Document rejected, and the rider was emailed" : "Document rejected. The rider has no email, so tell them yourself",
     );
     setRejecting(undefined);
     await showDocuments();
@@ -186,6 +189,8 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
       toast(
         emailed
           ? { title: `Rider ${value}, and emailed` }
+          : !hasEmail(rider)
+          ? { title: `Rider ${value}`, description: "They have no email, so tell them yourself." }
           : { title: `Rider ${value}, but the email did not go out`, description: "Please contact them yourself.", variant: "destructive" },
       );
       setRefusing(false);
@@ -197,9 +202,9 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
 
   const account = (m: SamePerson) =>
     knows(m.other_id) ? (
-      <button type="button" className="break-all text-left font-medium text-primary hover:underline" onClick={() => open(m.other_id)}>{m.other_email}</button>
+      <button type="button" className="break-all text-left font-medium text-primary hover:underline" onClick={() => open(m.other_id)}>{prettyPhone(m.other_email)}</button>
     ) : (
-      <span className="break-all font-medium">{m.other_email}</span>
+      <span className="break-all font-medium">{prettyPhone(m.other_email)}</span>
     );
 
   // Every tab stays in the page while hidden, so switching never loses something half typed.
@@ -209,7 +214,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
     <Tabs value={tab} onValueChange={go} className="flex min-h-0 flex-1 flex-col text-sm">
       <div className="space-y-4 border-b px-5 pb-3 pt-5 md:px-6">
         <DialogHeader className="space-y-2 pr-8 text-left">
-          <DialogTitle className="break-all">{rider.login_email}</DialogTitle>
+          <DialogTitle className="break-all">{login(rider)}{!hasEmail(rider) && <NoEmail />}</DialogTitle>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <RiderStatusPill rider={rider} />
             <DialogDescription>Joined {when(rider.signed_up_at)}</DialogDescription>
@@ -297,7 +302,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                 variant="outline"
                 onClick={() =>
                   ask({
-                    text: `Did you check ${rider.login_email}'s ID, work proof, and driving licence if their scooter needs one, in person? They can then pay without the online ID check or uploads.`,
+                    text: `Did you check ${login(rider)}'s ID, work proof, and driving licence if their scooter needs one, in person? They can then pay without the online ID check or uploads.`,
                     body: { action: "set_verified_in_person", user_id: rider.user_id, value: true },
                     done: "Verified in person",
                   })
@@ -315,7 +320,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                   variant="outline"
                   onClick={() =>
                     ask({
-                      text: `Let ${rider.login_email} pay again? Your last decision is cleared, and their profile asks for the first payment. Old payments and invoices stay listed.`,
+                      text: `Let ${login(rider)} pay again? Your last decision is cleared, and their profile asks for the first payment. Old payments and invoices stay listed.`,
                       body: { action: "reopen_payment", user_id: rider.user_id },
                       done: "They can pay again",
                     })
@@ -337,7 +342,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                 <Label htmlFor="reject-comments">Comments for the rider</Label>
                 <Textarea
                   id="reject-comments"
-                  placeholder="Why you are rejecting them. They get this by email and see it on their account."
+                  placeholder={`Why you are rejecting them. They ${hasEmail(rider) ? "get this by email and " : ""}see it on their account.`}
                   rows={4}
                   autoFocus
                   required
@@ -346,14 +351,14 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                   onChange={(e) => setWhy(e.target.value)}
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" variant="destructive">Reject and email rider</Button>
+                  <Button type="submit" variant="destructive">{hasEmail(rider) ? "Reject and email rider" : "Reject rider"}</Button>
                   <Button type="button" variant="outline" onClick={() => setRefusing(false)}>Cancel</Button>
                 </div>
               </form>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {rider.decision !== "approved" && (
-                  <Button variant="hero" disabled={!complete} onClick={() => void decide("approved")}>Approve and email rider</Button>
+                  <Button variant="hero" disabled={!complete} onClick={() => void decide("approved")}>{hasEmail(rider) ? "Approve and email rider" : "Approve rider"}</Button>
                 )}
                 {rider.decision !== "rejected" && !rider.started_on && (
                   <Button variant="outline" onClick={() => { setWhy(""); setRejecting(undefined); setRefusing(true); }}>Reject rider</Button>
@@ -402,7 +407,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                   value={rider.kyc_status ?? "Not Started"}
                   onValueChange={(value) =>
                     ask({
-                      text: `Set the ID check for ${rider.login_email} to "${value}"? This overrides Didit's result.`,
+                      text: `Set the ID check for ${login(rider)} to "${value}"? This overrides Didit's result.`,
                       body: { action: "set_kyc", user_id: rider.user_id, value },
                       done: "ID check updated",
                     })
@@ -485,7 +490,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
                       value={why}
                       onChange={(e) => setWhy(e.target.value)}
                     />
-                    <Button type="submit" variant="destructive">Reject and email rider</Button>
+                    <Button type="submit" variant="destructive">{hasEmail(rider) ? "Reject and email rider" : "Reject rider"}</Button>
                     <Button type="button" variant="outline" onClick={() => setRejecting(undefined)}>Cancel</Button>
                   </form>
                 ) : (
@@ -502,7 +507,7 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
         </TabsContent>
 
         <TabsContent forceMount value="payments" className={pane}>
-          <Payments userId={rider.user_id} version={rider.version} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} rent={rider.next_due ? `Rent of ${rupees(rider.rent_due ?? 0)} is ${dueText(rider.days_late ?? 0)}.` : undefined} onChange={load} />
+          <Payments userId={rider.user_id} hasEmail={hasEmail(rider)} version={rider.version} due={rider.first_due} paid={rider.paid_total} firstPaid={rider.first_paid} rent={rider.next_due ? `Rent of ${rupees(rider.rent_due ?? 0)} is ${dueText(rider.days_late ?? 0)}.` : undefined} onChange={load} />
           <div className="flex items-center justify-between gap-4 border-t pt-5">
             <Label htmlFor="block-payment" className="leading-5">Stop this rider from paying</Label>
             <Switch
@@ -531,43 +536,46 @@ export default function RiderPanel({ rider, matches, knows, open, run, ask, load
               {device.map((m) => <p key={m.other_id}>{account(m)}</p>)}
             </div>
           )}
+          {!hasEmail(rider) && <MobileLogin rider={rider} ask={ask} />}
           <form
             className="space-y-2"
             onSubmit={(e) => {
               e.preventDefault();
               ask({
-                text: `Change the login email from ${rider.login_email} to ${newEmail}? They must use the new one from now on.`,
+                text: hasEmail(rider)
+                  ? `Change the login email from ${login(rider)} to ${newEmail}? They must use the new one from now on.`
+                  : `Add ${newEmail} to ${login(rider)}? No code is sent to check it, so make sure it is theirs. Their bills go there from now on.`,
                 body: { action: "set_email", user_id: rider.user_id, value: newEmail },
-                done: "Login email changed",
+                done: hasEmail(rider) ? "Login email changed" : "Email added",
               });
             }}
           >
-            <Label htmlFor="new-email">Login email</Label>
+            <Label htmlFor="new-email">{hasEmail(rider) ? "Login email" : "Add their email"}</Label>
             <div className="flex gap-2">
               <Input id="new-email" type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-              <Button type="submit" variant="outline" disabled={newEmail.trim() === rider.login_email}>Change</Button>
+              <Button type="submit" variant="outline" disabled={newEmail.trim() === rider.login_email}>{hasEmail(rider) ? "Change" : "Add"}</Button>
             </div>
           </form>
           <div className="flex flex-wrap gap-2">
-            <Button
+            {hasEmail(rider) && <Button
               variant="outline"
               onClick={() =>
                 ask({
-                  text: `Email a password reset link to ${rider.login_email}?`,
+                  text: `Email a password reset link to ${login(rider)}?`,
                   body: { action: "reset_password", user_id: rider.user_id },
                   done: "Reset link sent",
                 })
               }
             >
               Send password reset
-            </Button>
+            </Button>}
             <Button
               variant="outline"
               onClick={() =>
                 ask({
                   text: rider.login_blocked
-                    ? `Let ${rider.login_email} sign in again?`
-                    : `Stop ${rider.login_email} from signing in? You can undo this here.`,
+                    ? `Let ${login(rider)} sign in again?`
+                    : `Stop ${login(rider)} from signing in? You can undo this here.`,
                   body: { action: "set_blocked", user_id: rider.user_id, value: !rider.login_blocked },
                   done: rider.login_blocked ? "Login unblocked" : "Login blocked",
                 })

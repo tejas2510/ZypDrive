@@ -110,8 +110,8 @@ export default function Coupons({ coupons, used, emails, monthly, fee, onChange 
               <Input id="c-last" type="date" min={today()} value={form.last_day} onChange={(e) => set("last_day")(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="c-email">Only for this rider's login email (optional)</Label>
-              <Input id="c-email" type="email" list="rider-emails" autoComplete="off" value={form.only_email} onChange={(e) => set("only_email")(e.target.value)} />
+              <Label htmlFor="c-email">Only for this rider's email or mobile number (optional)</Label>
+              <Input id="c-email" list="rider-emails" autoComplete="off" value={form.only_email} onChange={(e) => set("only_email")(e.target.value)} />
               <datalist id="rider-emails">{emails.map((e) => <option key={e} value={e} />)}</datalist>
             </div>
             <div className="space-y-2">

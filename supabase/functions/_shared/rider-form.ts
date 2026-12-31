@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { documentsEmail, sendEmail, SITE, TEAM_EMAIL } from "./email.ts";
+import { documentsEmail, loginName, sendEmail, SITE, TEAM_EMAIL } from "./email.ts";
 
 const BUCKET = "rider-documents";
 const TYPES = ["company_id", "address_proof"];
@@ -11,7 +11,7 @@ const PHONE = /^[0-9+\-\s()]{10,20}$/;
  */
 export async function riderForm(
   db: SupabaseClient,
-  rider: { id: string; email?: string },
+  rider: { id: string; email?: string; phone?: string },
   // deno-lint-ignore no-explicit-any
   body: any,
   alertTeam: boolean,
@@ -80,9 +80,9 @@ export async function riderForm(
       // Everything needed is in. The upload is already saved, so a failed alert must not fail the request.
       await sendEmail(
         TEAM_EMAIL,
-        `Documents to check: ${rider.email}`,
-        `${rider.email} has uploaded all their documents.\n\nCheck them here: ${SITE}/admin`,
-        documentsEmail(rider.email ?? ""),
+        `Documents to check: ${loginName(rider)}`,
+        `${loginName(rider)} has uploaded all their documents.\n\nCheck them here: ${SITE}/admin`,
+        documentsEmail(loginName(rider)),
       ).catch((e) => console.error("documents team alert failed", e));
     }
     return { status: 200, ok: true };

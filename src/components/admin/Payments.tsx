@@ -17,8 +17,9 @@ const problem = (e: unknown) =>
   toast({ title: "That didn't work", description: (e as Error).message, variant: "destructive" });
 
 /** Money the team collected or returned itself. `due` is the first payment for this rider, or null before they fill in their details. */
-export default function Payments({ userId, version, due, paid, firstPaid, rent, onChange }: {
+export default function Payments({ userId, hasEmail, version, due, paid, firstPaid, rent, onChange }: {
   userId: string;
+  hasEmail: boolean;
   version?: number;
   due: number | null;
   paid: number;
@@ -68,7 +69,7 @@ export default function Payments({ userId, version, due, paid, firstPaid, rent, 
           reference: form.reference,
           paid_on: paidOn,
           settles: short > 0 && form.settles,
-          email_rider: form.email_rider,
+          email_rider: hasEmail && form.email_rider,
         },
       });
       toast(
@@ -121,7 +122,7 @@ export default function Payments({ userId, version, due, paid, firstPaid, rent, 
       </div>
 
       {claim && (
-        <ClaimBox
+        <ClaimBox hasEmail={hasEmail}
           key={claim.id}
           userId={userId}
           claim={claim}
@@ -203,10 +204,10 @@ export default function Payments({ userId, version, due, paid, firstPaid, rent, 
               </Label>
             </div>
           )}
-          <div className="flex items-start gap-2">
+          {hasEmail && <div className="flex items-start gap-2">
             <Checkbox id="p-email" checked={form.email_rider} onCheckedChange={(v) => set("email_rider", v === true)} />
             <Label htmlFor="p-email" className="leading-5">Email the rider a receipt</Label>
-          </div>
+          </div>}
           <Button type="submit" variant="outline" disabled={busy}>{refund ? "Save refund" : "Save payment"}</Button>
         </form>
       </details>

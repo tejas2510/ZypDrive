@@ -78,7 +78,7 @@ export default function AccountSettings({ user }: { user: User }) {
     <Card className="mt-2 divide-y p-5 md:p-6">
       <form className="space-y-4 pb-6" onSubmit={changePassword}>
         <h2 className="font-heading text-xl">{hasPassword ? "Change password" : "Set a password"}</h2>
-        <input type="text" autoComplete="username" value={user.email ?? ""} readOnly hidden />
+        <input type="text" autoComplete="username" value={user.email || `+${user.phone}`} readOnly hidden />
         {hasPassword && (
           <div className="space-y-2">
             <Label htmlFor="current-password">Current password</Label>

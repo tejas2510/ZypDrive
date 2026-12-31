@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { call } from "@/components/admin/api";
-import type { Action, Rider } from "@/components/admin/riders";
+import { hasEmail, type Action, type Rider } from "@/components/admin/riders";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,9 @@ export default function Delivery({ rider, run, load }: { rider: Rider; run: (bod
     try {
       const { emailed } = await call<{ emailed: boolean | null }>({ action: "set_delivered", user_id: rider.user_id, value: delivered, low_speed: lowSpeed });
       toast(
-        emailed === false
+        emailed === false && !hasEmail(rider)
+          ? { title: "Scooter delivered", description: "They have no email, so tell them yourself when rent is due." }
+          : emailed === false
           ? { title: "Saved, but the email did not go out", description: "Please tell the rider yourself.", variant: "destructive" }
           : { title: emailed ? "Scooter delivered, and the rider was emailed" : "Delivery date changed" },
       );
@@ -60,7 +62,7 @@ export default function Delivery({ rider, run, load }: { rider: Rider; run: (bod
     return (
       <div className="space-y-3">
         {dateForm}
-        <p className="text-muted-foreground">Rent is due on this day of every month from now on. The rider gets an email.</p>
+        <p className="text-muted-foreground">Rent is due on this day of every month from now on. {hasEmail(rider) ? "The rider gets an email." : "The rider has no email, so tell them yourself."}</p>
       </div>
     );
   }

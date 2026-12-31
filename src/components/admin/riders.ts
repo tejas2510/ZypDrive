@@ -1,9 +1,11 @@
 import { rupees } from "@/lib/payments";
+import { prettyPhone } from "@/lib/phone";
 
 export type Rider = {
   user_id: string;
   /** Goes up with every change to this rider's data. */
   version?: number;
+  /** Their mobile number, starting with +, while they have no verified email. */
   login_email: string;
   signed_up_at: string;
   last_sign_in_at: string | null;
@@ -66,6 +68,17 @@ export type Action = {
   path?: string;
   reason?: string;
 };
+
+export const hasEmail = (r: Rider) => r.login_email.includes("@");
+/** What the rider signs in with, easy to read. */
+export const login = (r: Rider) => prettyPhone(r.login_email);
+
+/** Opens WhatsApp with the message ready. The team presses send. */
+export function whatsapp(r: Rider, text: string) {
+  const digits = (r.phone ?? r.login_email).replace(/\D/g, "");
+  const number = digits.length === 10 ? `91${digits}` : digits.replace(/^0(?=\d{10}$)/, "91");
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+}
 
 export const price = (r: Rider) => {
   return r.first_month === r.later_months ? `${rupees(r.later_months)} a month` : `${rupees(r.first_month)} first month, then ${rupees(r.later_months)}`;

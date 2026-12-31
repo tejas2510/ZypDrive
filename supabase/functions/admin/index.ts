@@ -6,6 +6,7 @@ import {
   deliveredEmail,
   DOCUMENT_NAMES,
   documentRejectedEmail,
+  loginName,
   payDetailsChangedEmail,
   receipt,
   rentEmail,
@@ -37,9 +38,9 @@ function json(body: unknown, status = 200) {
 }
 
 // Easy to read out loud: no 0, O, 1, I or L.
-function randomCode(): string {
+function randomLetters(length: number): string {
   const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  return "ZYP" + Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => letters[n % letters.length]).join("");
+  return Array.from(crypto.getRandomValues(new Uint32Array(length)), (n) => letters[n % letters.length]).join("");
 }
 
 // Only call this on a token that auth.getUser() has already accepted.
@@ -138,7 +139,7 @@ Deno.serve(async (req) => {
 
     if (action === "add_coupon") {
       const c = coupon ?? {};
-      const code = String(c.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || randomCode();
+      const code = String(c.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "ZYP" + randomLetters(6);
       const lastDay = c.last_day || null;
       if (code.length < 4 || code.length > 20) return json({ error: "A code needs 4 to 20 letters or numbers." }, 400);
       const percent = c.unit === "percent";
@@ -155,14 +156,14 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(c.max_riders) || c.max_riders < 1 || c.max_riders > 100000) {
         return json({ error: "Enter how many riders can use it." }, 400);
       }
-      const onlyEmail = String(c.only_email ?? "").trim().toLowerCase() || null;
+      const onlyEmail = String(c.only_email ?? "").replace(/\s/g, "").toLowerCase() || null;
       if (
         typeof c.every_month !== "boolean" ||
         (lastDay && !/^\d{4}-\d{2}-\d{2}$/.test(lastDay))
       ) {
         return json({ error: "bad_request" }, 400);
       }
-      if (onlyEmail && !onlyEmail.includes("@")) return json({ error: "Please check the rider's email." }, 400);
+      if (onlyEmail && !onlyEmail.includes("@") && !/^\+\d{8,15}$/.test(onlyEmail)) return json({ error: "Please check the rider's email or mobile number." }, 400);
       const discount = percent ? `${c.amount}%` : `₹${c.amount}`;
       await log(action, code, `${discount} off ${{ rent: "the rent", fee: "the onboarding fee", both: "the rent and the onboarding fee", bill: "the first bill" }[appliesTo as string]}${["fee", "bill"].includes(appliesTo) ? "" : c.every_month ? ", every month" : ", first month"}, for ${onlyEmail ?? `${c.max_riders} riders`}`);
       const { error } = await db.from("coupons").insert({
@@ -305,6 +306,7 @@ Deno.serve(async (req) => {
     const { data: target } = await db.auth.admin.getUserById(String(user_id));
     const rider = target?.user;
     if (!rider) return json({ error: "Rider not found." }, 404);
+    const who = loginName(rider);
 
     const saveRider = async (changes: Record<string, unknown>) => {
       const { error } = await db
@@ -316,7 +318,7 @@ Deno.serve(async (req) => {
 
     switch (action) {
       case "view_kyc": {
-        await log(action, rider.email);
+        await log(action, who);
         const { data, error } = await db
           .from("kyc_verifications")
           .select("status, reason, session_id, decision")
@@ -333,7 +335,7 @@ Deno.serve(async (req) => {
         });
       }
       case "view_documents": {
-        await log(action, rider.email);
+        await log(action, who);
         const { data, error } = await db
           .from("rider_documents")
           .select("type, path, status, reason, uploaded_at")
@@ -349,7 +351,7 @@ Deno.serve(async (req) => {
         return json({ documents });
       }
       case "view_details": {
-        await log(action, rider.email);
+        await log(action, who);
         const [details, documents] = await Promise.all([
           db
             .from("rider_details")
@@ -365,7 +367,7 @@ Deno.serve(async (req) => {
       case "save_details":
       case "start_upload":
       case "finish_upload": {
-        await log(action, rider.email, type);
+        await log(action, who, type);
         const { status, ...reply } = await riderForm(db, rider, body, false);
         return json(reply, status);
       }
@@ -374,7 +376,7 @@ Deno.serve(async (req) => {
         if (!DOCUMENT_NAMES[type] || !["approved", "rejected"].includes(value) || (value === "rejected" && !why)) {
           return json({ error: "bad_request" }, 400);
         }
-        await log(action, rider.email, `${type}: ${value}${value === "rejected" ? ` (${why})` : ""}`);
+        await log(action, who, `${type}: ${value}${value === "rejected" ? ` (${why})` : ""}`);
         // Matching the path makes sure the file being judged is the one the admin looked at.
         const { data, error } = await db
           .from("rider_documents")
@@ -397,26 +399,26 @@ Deno.serve(async (req) => {
       }
       case "set_payment_blocked": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         await saveRider({ blocked: value });
         return json({ ok: true });
       }
       // The team met the rider and saw their papers. This replaces the online ID check and the uploads.
       case "set_verified_in_person": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         await saveRider({ verified_in_person: value });
         return json({ ok: true });
       }
       // For a licence our team saw, or found to be missing. It decides which scooters the rider may get.
       case "set_licence": {
         if (typeof value !== "boolean") return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         await saveRider({ has_licence: value });
         return json({ ok: true });
       }
       case "view_payments": {
-        await log(action, rider.email);
+        await log(action, who);
         const { data, error } = await db
           .from("payments")
           .select("id, amount, is_refund, purpose, method, reference, paid_on, settles, recorded_by, removed_at")
@@ -435,7 +437,7 @@ Deno.serve(async (req) => {
       case "confirm_claim": {
         const amount = body.amount;
         if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) return json({ error: "Enter the amount in whole rupees." }, 400);
-        await log(action, rider.email, `₹${amount}`);
+        await log(action, who, `₹${amount}`);
         const { data: result, error } = await db.rpc("confirm_claim", {
           p_id: String(value),
           p_user_id: rider.id,
@@ -466,7 +468,7 @@ Deno.serve(async (req) => {
       case "reject_claim": {
         const why = String(reason ?? "").trim();
         if (!why || why.length > 300) return json({ error: "Please give a reason." }, 400);
-        await log(action, rider.email, why);
+        await log(action, who, why);
         const { data, error } = await db
           .from("payment_claims")
           .update({ status: "rejected", reason: why })
@@ -500,7 +502,7 @@ Deno.serve(async (req) => {
         if (lowSpeed && body.low_speed !== true) {
           return json({ error: "This rider has no driving licence on record. Only give them a low-speed scooter." }, 400);
         }
-        await log(action, rider.email, `${value}${lowSpeed ? ", low-speed scooter, no licence" : ""}`);
+        await log(action, who, `${value}${lowSpeed ? ", low-speed scooter, no licence" : ""}`);
         await saveRider({ started_on: value });
         // Only the first time. A corrected date is not news to the rider.
         if (before.started_on) return json({ ok: true, emailed: null });
@@ -522,9 +524,10 @@ Deno.serve(async (req) => {
         const { data: rents, error } = await db.rpc("admin_rents").eq("user_id", rider.id);
         if (error) throw error;
         const rent = rents[0];
+        if (!rider.email) return json({ error: "This rider has no email. Message them on WhatsApp instead." }, 400);
         if (!rent?.rent_due) return json({ error: "This rider owes no rent." }, 400);
         if (rent.payment_claimed) return json({ error: "This rider says they paid. Check your bank first." }, 400);
-        await log(action, rider.email, `₹${rent.rent_due}`);
+        await log(action, who, `₹${rent.rent_due}`);
         const mail = rentEmail(rent.rent_due, rent.next_due, rent.days_late);
         try {
           await sendEmail(rider.email!, mail.subject, mail.text, mail.html);
@@ -545,7 +548,7 @@ Deno.serve(async (req) => {
         if (value !== null && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < before.started_on || value > today)) {
           return json({ error: "Please check the date. It must be after the delivery, and not in the future." }, 400);
         }
-        await log(action, rider.email, value ?? "not returned");
+        await log(action, who, value ?? "not returned");
         await saveRider({ ended_on: value });
         return json({ ok: true });
       }
@@ -586,7 +589,7 @@ Deno.serve(async (req) => {
         }
         await log(
           action,
-          rider.email,
+          who,
           `${line.is_refund ? "refunded" : "received"} ₹${line.amount} by ${line.method}${reference ? `, ${reference}` : ""}, for ${line.purpose}${p.settles === true ? ", accepted as the full first payment" : ""}`,
         );
         const { data: added, error } = await db
@@ -610,7 +613,7 @@ Deno.serve(async (req) => {
         const { data: own, error } = await db.from("payments").select("id").eq("id", String(value)).eq("user_id", rider.id).maybeSingle();
         if (error) throw error;
         if (!own) return json({ error: "Payment not found." }, 404);
-        await log(action, rider.email);
+        await log(action, who);
         const { result, file } = await issueInvoice(db, own.id);
         if (file) return json(file);
         return json({
@@ -630,7 +633,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (error) throw error;
         if (!data) return json({ error: "That line is already removed." }, 404);
-        await log(action, rider.email, `${data.is_refund ? "refund of" : "payment of"} ₹${data.amount} by ${data.method}`);
+        await log(action, who, `${data.is_refund ? "refund of" : "payment of"} ₹${data.amount} by ${data.method}`);
         const { error: removeError } = await db
           .from("payments")
           .update({ removed_at: new Date().toISOString() })
@@ -640,7 +643,7 @@ Deno.serve(async (req) => {
       }
       // After a full refund. Clears the last decision, so the rider goes through payment and our check again.
       case "reopen_payment": {
-        await log(action, rider.email);
+        await log(action, who);
         const { data, error } = await db.rpc("reopen_payment", { p_user_id: rider.id });
         if (error) throw error;
         if (!data) return json({ error: "This rider has not been refunded in full, or has had a scooter." }, 400);
@@ -654,7 +657,7 @@ Deno.serve(async (req) => {
           if (error) throw error;
           if (now?.started_on && !now.ended_on) return json({ error: "This rider has a scooter. Mark it as returned first." }, 400);
         }
-        await log(action, rider.email, `${value}${value === "rejected" ? ` (${why})` : ""}`);
+        await log(action, who, `${value}${value === "rejected" ? ` (${why})` : ""}`);
         const note = value === "rejected" ? why : null;
         await saveRider({ decision: value, decision_reason: note });
         // Already saved, so a failed email must not fail the request.
@@ -683,24 +686,24 @@ Deno.serve(async (req) => {
         return json({ ok: true, emailed });
       }
       case "view_handover": {
-        await log(action, rider.email);
+        await log(action, who);
         return json({ photos: await handoverPhotos(db, rider.id) });
       }
       case "add_handover_photo": {
-        await log(action, rider.email);
+        await log(action, who);
         const { data, error } = await db.storage.from(HANDOVER_BUCKET).createSignedUploadUrl(`${rider.id}/${crypto.randomUUID()}`);
         if (error) throw error;
         return json({ path: data.path, token: data.token });
       }
       case "remove_handover_photo": {
         if (typeof value !== "string" || !/^[0-9a-f-]{36}$/.test(value)) return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         const { error } = await db.storage.from(HANDOVER_BUCKET).remove([`${rider.id}/${value}`]);
         if (error) throw error;
         return json({ ok: true });
       }
       case "view_files": {
-        await log(action, rider.email);
+        await log(action, who);
         return json({ files: await riderFiles(db, rider.id) });
       }
       case "start_file": {
@@ -716,7 +719,7 @@ Deno.serve(async (req) => {
         }
         const { data: info, error: infoError } = await files.info(filePath);
         if (infoError || !info) return json({ error: "The file did not arrive. Please try again." }, 400);
-        await log(action, rider.email, name);
+        await log(action, who, name);
         const { error } = await db.from("rider_files").insert({ user_id: rider.id, name, path: filePath });
         if (error) throw error;
         return json({ ok: true });
@@ -730,7 +733,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (error) throw error;
         if (!file) return json({ error: "That file is already gone." }, 404);
-        await log(action, rider.email, file.name);
+        await log(action, who, file.name);
         const { error: fileError } = await files.remove([file.path]);
         if (fileError) throw fileError;
         const { error: rowError } = await db.from("rider_files").delete().eq("id", String(value));
@@ -739,13 +742,13 @@ Deno.serve(async (req) => {
       }
       case "set_handover_note": {
         if (typeof value !== "string" || value.length > 2000) return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         await saveRider({ handover_note: value.trim() || null });
         return json({ ok: true });
       }
       case "set_kyc": {
         if (!KYC_STATUSES.includes(value)) return json({ error: "bad_request" }, 400);
-        await log(action, rider.email, value);
+        await log(action, who, value);
         const { error } = await db
           .from("kyc_verifications")
           .upsert({ user_id: rider.id, status: value, reason: null }, { onConflict: "user_id" });
@@ -753,8 +756,31 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       case "reset_password": {
-        await log(action, rider.email);
+        if (!rider.email) return json({ error: "This rider has no email. Set a new password for them instead." }, 400);
+        await log(action, who);
         await sendPasswordReset(db, rider.email!);
+        return json({ ok: true });
+      }
+      // For a rider who forgot it and has no email. The team tells them the new one. This also signs them out everywhere.
+      case "new_password": {
+        if (await isAdmin(rider.id)) return json({ error: "Admin accounts can only be changed in Supabase." }, 400);
+        if (rider.email) return json({ error: "This rider has an email. Send them a reset link instead." }, 400);
+        await log(action, who);
+        const password = randomLetters(10).toLowerCase();
+        const { error } = await db.auth.admin.updateUserById(rider.id, { password });
+        if (error) throw error;
+        return json({ password });
+      }
+      case "set_phone": {
+        if (await isAdmin(rider.id)) return json({ error: "Admin accounts can only be changed in Supabase." }, 400);
+        if (!rider.phone) return json({ error: "This rider signs in with an email." }, 400);
+        if (typeof value !== "string" || !/^\+[1-9]\d{7,14}$/.test(value)) return json({ error: "Please check the mobile number." }, 400);
+        const { data: taken, error: takenError } = await db.rpc("phone_taken", { p_phone: value.slice(1), p_user_id: rider.id });
+        if (takenError) throw takenError;
+        if (taken) return json({ error: "Another account already uses that number. Open that account first." }, 400);
+        await log(action, who, value);
+        const { error } = await db.auth.admin.updateUserById(rider.id, { phone: value, phone_confirm: true });
+        if (error) return json({ error: error.message }, 400);
         return json({ ok: true });
       }
       case "set_email":
@@ -763,7 +789,7 @@ Deno.serve(async (req) => {
         if (action === "set_email" ? typeof value !== "string" || !value.includes("@") : typeof value !== "boolean") {
           return json({ error: "bad_request" }, 400);
         }
-        await log(action, rider.email, value);
+        await log(action, who, value);
         const { error } = await db.auth.admin.updateUserById(
           rider.id,
           action === "set_email"

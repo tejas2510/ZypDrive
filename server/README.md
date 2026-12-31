@@ -29,6 +29,10 @@ Refunds made in the Cashfree dashboard are recorded by `rent-reminders.sh`, a fe
 `https://api.zypdrive.com/functions/v1/cashfree-webhook` in the dashboard under Developers > Webhooks, with the Refund event.
 To switch online payment off, empty `CASHFREE_CLIENT_SECRET` in `secrets.env` and run `sudo docker compose up -d functions`.
 
+Mobile sign-in: add `PHONE_ON=true` to `.env` and run `sudo docker compose up -d auth`. The website then asks for a mobile
+number first, and keeps email and Google behind a button. No SMS is sent, so a number is not proven: never use it to decide
+who someone is. With `PHONE_ON=false` riders who joined with only a mobile number cannot sign in.
+
 Google sign-in and the bot check: `set-login-keys.sh` stores the keys in `.env`. Then add `GOOGLE_ON=true` or
 `CAPTCHA_ON=true` to `.env` and run `sudo docker compose up -d auth functions`. Before turning the bot check on, publish the
 website with `VITE_TURNSTILE_SITE_KEY`, or nobody can sign in. To turn it off, set `CAPTCHA_ON=false` and empty

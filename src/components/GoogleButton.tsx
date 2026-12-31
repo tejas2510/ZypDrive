@@ -2,18 +2,14 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { loginSettings } from "@/lib/loginSettings";
 
 /** Shows nothing until Google sign-in is switched on at the server. */
 export default function GoogleButton({ next }: { next: string }) {
   const [on, setOn] = useState(false);
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
-      headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-    })
-      .then((r) => r.json())
-      .then((s) => setOn(s?.external?.google === true))
-      .catch((e) => console.error("login settings failed to load", e));
+    void loginSettings().then((s) => setOn(s.google));
   }, []);
 
   if (!on) return null;

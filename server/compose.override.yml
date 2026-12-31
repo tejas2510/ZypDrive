@@ -34,6 +34,9 @@ services:
       GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://api.zypdrive.com/auth/v1/callback
+      # Mobile number and password. AUTOCONFIRM means no SMS is sent, so the number is not proven.
+      GOTRUE_EXTERNAL_PHONE_ENABLED: ${PHONE_ON:-false}
+      GOTRUE_SMS_AUTOCONFIRM: ${PHONE_ON:-false}
       GOTRUE_SECURITY_CAPTCHA_ENABLED: ${CAPTCHA_ON:-false}
       GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
       GOTRUE_SECURITY_CAPTCHA_SECRET: ${TURNSTILE_SECRET:-}
